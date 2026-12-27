@@ -1,0 +1,11 @@
+#syncDialog{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.65);}
+#syncDialog .syncCard{width:100%;max-width:400px;box-sizing:border-box;padding:20px;border-radius:12px;background:var(--surface);color:var(--ink);font:14px/1.7 var(--f-ui);}
+#syncDialog h2{margin:0 0 8px;font-size:16px;}
+#syncDialog p{margin:0;white-space:pre-line;overflow-wrap:anywhere;}
+#syncDialog progress{width:100%;margin-top:12px;}
+#syncDialog .syncButtons{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
+#syncDialog button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer;}
+#syncDialog button.syncMain{border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;}
+#syncStatus{flex-basis:100%;font-size:11px;color:var(--muted);}
+#syncStatus button{min-height:32px;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;}
+#syncBtn[hidden],#syncStatus[hidden]{display:none;}

@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RACE EXPLORER</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RACE EXPLORER">
+<!-- Google ドライブとの同期(docs/sync.md) -->
+<link rel="stylesheet" href="sync/sync.css">
+<script type="module" src="sync/app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: 見出し → 操作の1行 → 比較表(列=レース、行=指標。基本情報 / 区間分析 / スタート分析) */
+:root{
+  --bg:#eef3f6; --surface:#ffffff; --ink:#132430; --muted:#566874; --line:#d3dde4;
+  --accent:#0a6a94; --accent-ink:#ffffff; --rope:#c7372c; --ok:#2c7d47; --warn:#a86a12; --band:#f5f8fa;
+  --f-ui:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d151b; --surface:#142029; --ink:#e2ebf1; --muted:#93a5b1; --line:#283946;
+  --accent:#49afdc; --accent-ink:#06131a; --rope:#ee6a5e; --ok:#5cc07c; --warn:#e0a24a; --band:#101b23; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d151b; --surface:#142029; --ink:#e2ebf1; --muted:#93a5b1; --line:#283946;
+  --accent:#49afdc; --accent-ink:#06131a; --rope:#ee6a5e; --ok:#5cc07c; --warn:#e0a24a; --band:#101b23; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:light}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 40px}
+h1{font-family:var(--f-num);font-size:18px;letter-spacing:.12em;margin:0;font-weight:600}
+h1 small{font-size:12px;color:var(--muted);letter-spacing:.04em;margin-left:6px;font-weight:500}
+.top{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.top p{margin:0;color:var(--muted);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{font-size:12px;color:var(--muted)}
+.hint{color:var(--muted);font-size:12.5px;margin:0}
+button{font-family:var(--f-ui);font-size:13px;padding:6px 11px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.armed{background:var(--rope);border-color:var(--rope);color:#fff;font-weight:700}
+.chip .n{font-family:var(--f-num);font-size:11px;opacity:.75;margin-left:5px}
+.msg{font-size:12.5px;color:var(--muted)}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:10px 12px;color:var(--muted);font-size:12.5px}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+.tablewrap{overflow:auto;width:fit-content;max-width:100%;max-height:calc(100vh - 120px);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:separate;border-spacing:0;font-size:13px;width:auto}
+th,td{padding:5px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;background:var(--surface)}
+td.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+th.item,td.item{position:sticky;left:0;z-index:2;text-align:left;border-right:1px solid var(--line);white-space:normal;min-width:220px;max-width:300px}
+thead th{position:sticky;top:0;z-index:3;vertical-align:bottom;background:var(--band)}
+thead th.item{z-index:4}
+.colhead{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:118px}
+.colhead .d{font-family:var(--f-num);font-weight:600;color:var(--ink)}
+.colhead .m{font-size:12px;color:var(--muted);font-weight:500;white-space:normal;text-align:right;max-width:150px}
+.colhead .t{font-family:var(--f-num);font-size:12px;color:var(--ink);font-weight:500}
+.colhead .ops{display:flex;gap:4px;margin-top:2px}
+.colhead .ops button{padding:1px 6px;font-size:11px}
+.colhead .ops button:disabled{opacity:.35;cursor:default}
+tr.sec td{background:var(--band);color:var(--muted);font-size:12px;font-weight:700;text-align:left;position:static}
+tr.sec td.item{position:sticky;left:0}
+tr.key td{font-weight:700}
+.pm{color:var(--muted);font-size:11px;margin-left:3px;font-weight:400}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(5,12,18,.55);display:flex;justify-content:center;align-items:flex-start;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+.ovbox{background:var(--surface);border:1px solid var(--line);border-radius:10px;width:min(720px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;gap:8px;padding:14px}
+.ovhead{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.slist{overflow:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.srow{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--surface)}
+.srow.drag{box-shadow:0 6px 18px rgba(0,0,0,.25);border-color:var(--accent);position:relative;z-index:2}
+.srow .h{cursor:grab;touch-action:none;user-select:none;font-size:18px;color:var(--muted);padding:0 4px}
+.srow .b{display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
+.srow .b .d{font-family:var(--f-num);font-weight:600}
+.srow .b .x{color:var(--muted);font-size:12.5px}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.empty b{color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+.bar .sp{flex:1}
+.mng{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%;border-top:1px solid var(--line);padding-top:8px}
+thead tr.rc th{background:var(--band)}
+.colhead{min-width:140px}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted);font-weight:500}
+th.base,td.base{background:color-mix(in srgb,var(--accent) 9%,var(--surface))!important}
+td.v{padding-right:4px}td.df{padding-left:4px;min-width:66px;border-right:1px solid var(--line);font-family:var(--f-num);font-size:12px}
+.good{color:var(--ok);font-weight:600}.bad{color:var(--rope);font-weight:600}.neu{color:var(--ink)}.dim{color:var(--muted);opacity:.65;font-weight:400}
+.old{font-size:11px;color:var(--warn);margin-left:4px;font-family:var(--f-ui)}
+tr.big td{background:var(--band)!important;border-top:2px solid var(--accent);text-align:left;padding:8px 10px}
+tr.big td.item{color:var(--accent);font-weight:700;font-size:15px;white-space:nowrap}
+tr.big .seg{display:flex;gap:6px;align-items:center;font-weight:400}
+tr.grp td{color:var(--muted);font-size:12px;font-weight:700;text-align:left}
+tr.det td{font-size:12px}
+tr.dt td{text-align:left}
+tr.dt button{border:0;background:none;color:var(--muted);padding:2px 0}
+.unit{color:var(--muted);font-size:11.5px;font-weight:400}
+.tablewrap{max-height:calc(100vh - 24px)}
+.legend{margin-top:10px}.legend summary{cursor:pointer;color:var(--muted);font-size:13px}.legend p{margin:4px 0}
+.bar .grpx{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+body.over::after{content:"ここに放すと取り込みます";position:fixed;inset:8px;z-index:60;border:3px dashed var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,transparent);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--accent);pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>RACE EXPLORER<small id="ver">v3c</small></h1>
+  <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
+</div>
+
+<div class="bar">
+  <button class="pri" id="importBtn">RA の分析データを取り込む</button>
+  <span id="filters" style="display:contents">
+    <span class="grpx"><span class="lbl">泳者</span><span class="grpx" id="swimTabs"></span></span>
+    <span class="grpx"><span class="lbl">種目</span><span class="grpx" id="evTabs"></span></span>
+  </span>
+  <span class="sp"></span>
+  <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="showPm"> ±を表示</label>
+  <button id="syncBtn" hidden>同期</button>
+  <button id="mngBtn" aria-expanded="false" aria-controls="mngBox">データ管理 ▼</button>
+  <div class="mng" id="mngBox" hidden>
+    <button id="sortBtn">並べ替え</button><button id="delMode" aria-pressed="false">レースを削除</button>
+    <button id="backupBtn">バックアップを書き出す</button><button id="restoreBtn">バックアップを読み込む</button><button id="wipeBtn">全データを削除</button>
+    <span class="hint">RA の保存ファイル(.json)は、このページのどこにドラッグしても取り込めます(RA v12 以降)。</span>
+    <div id="syncStatus" hidden></div>
+  </div>
+  <span class="msg" id="msg" role="status"></span>
+  <input type="file" id="importFile" accept=".json,application/json" multiple hidden>
+  <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+</div>
+
+<div class="tablewrap" id="tableWrap"></div>
+<details class="legend" id="legend" hidden><summary>差の色と印の見方</summary>
+<p class="hint"><b>差</b> = そのレース − 基準のレース。<span class="good">緑</span>は基準より良い、<span class="bad">赤</span>は悪い、<span class="neu">黒</span>は良し悪しを決められない項目です。</p>
+<p class="hint"><span class="dim">薄い字</span>は誤差の範囲とみなした差です。通過、5m区間、泳速、ターンタイムは、どちらかが推定でタイム差が 0.1 秒以内のとき(両方とも目視か公式なら、小さな差にも色が付きます)。ターン損失は 0.15 秒以内、クリーン泳速は 0.03 m/s 以内、ストローク区間泳速と DPS は 0.02 以内のとき(いずれも仮の基準)。± のある項目は、2つの ± を合わせた幅に入るとき。</p>
+<p class="hint"><b>約</b> = 推定を含む値。<b>参考</b> = 公式スプリットがなく、映像で見た壁の時刻。<b>旧定義</b> = RA v13b 以前の計算で保存したターン損失。計算方法が違うので差を出しません。</p>
+<p class="hint"><b>ロープ校正</b> = 距離をロープ4点で決めたデータ。15m や 35m の通過が 0.2〜0.4 秒ずれることがあるので、ポールやタイルの5mラインで校正したレースとの差は、泳ぎの差とは限りません。RA で「タイルの5mライン + レーンの4隅」に直して保存し直すと比べられます。</p></details>
+
+<div class="ov" id="ov" hidden>
+  <div class="ovbox" role="dialog" aria-label="並べ替え">
+    <div class="ovhead">
+      <strong>並べ替え</strong>
+      <span class="row" id="ovTabs"><button data-k="race" class="on">レース</button><button data-k="swim">泳者タブ</button><button data-k="ev">種目タブ</button></span>
+      <span class="row"><button id="ovCancel">キャンセル</button><button class="pri" id="ovDone">完了</button></span>
+    </div>
+    <p class="hint" id="ovHint"></p>
+    <div class="slist" id="slist"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const VERSION='v3c';
+const $=id=>document.getElementById(id);
+$('ver').textContent=VERSION;
+
+/* ---------- IndexedDB ---------- */
+const DB_NAME='race-explorer',STORE='races';
+let db=null;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id'});};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+const tx=(mode,fn)=>new Promise((res,rej)=>{const t=db.transaction(STORE,mode),s=t.objectStore(STORE);const out=fn(s);t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);t.onerror=()=>rej(t.error);});
+const getAll=()=>new Promise((res,rej)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+// 保存・削除のたびに、同期(sync/)へ知らせる。localOnly = この端末からだけ消す
+const putRec=async rec=>{await tx('readwrite',s=>s.put(rec));if(window.reSync)reSync.saved(rec.id==='__settings__'?'#app':rec.id);};
+const delRec=async id=>{await tx('readwrite',s=>s.delete(id));if(window.reSync)reSync.deleted(id);};
+const clearAll=async localOnly=>{await tx('readwrite',s=>s.clear());if(window.reSync&&!localOnly)ALL.forEach(r=>reSync.deleted(r.id));};
+
+/* ---------- state ---------- */
+let ALL=[],DEL=false;
+const UI={swimmer:null,event:null,view:'pass',pm:false,open:{},base:{}};
+try{const o=JSON.parse(localStorage.getItem('re-ui')||'{}');Object.assign(UI,o);}catch(_){}
+const saveUI=()=>{try{localStorage.setItem('re-ui',JSON.stringify(UI));}catch(_){}};
+const NOSWIM='(泳者名なし)',ALLSWIM='__all__';
+const msg=t=>{$('msg').textContent=t;};
+
+/* ---------- import ---------- */
+const keyOf=(meta,saved)=>[saved||'',meta.date||'',meta.meet||'',meta.swimmer||'',meta.event||''].join('|');
+/* 短水路の校正の方式。RA v13 より前はロープだけ。ロープ方式は 15m・35m の通過が 0.2〜0.4 秒ずれることがある */
+function calibOf(o){const a=o.data&&o.data.sources;if(!Array.isArray(a)||!a.length)return'';const t=a.map(s=>s&&s.calibType);return t.every(x=>x==='pole')?'pole':t.every(x=>x==='pole'||x==='tile')?'tile':'rope';}
+const isRope=r=>+r.meta.pool===25&&(r.calib?r.calib==='rope':/^v?(\d+)/.test(r.raVersion||'')&&+/^v?(\d+)/.exec(r.raVersion)[1]<13);
+function toRecord(o,fileName){
+  if(!o||o.app!=='RACE ANALYZER')throw new Error('RACE ANALYZER の保存ファイルではありません');
+  if(!o.results||!Array.isArray(o.results.rows))throw new Error('計算結果が入っていません(RA v12 以降で開いて保存し直してください)');
+  const meta=o.results.meta||{};
+  return{id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),key:keyOf(meta,o.saved),importedAt:new Date().toISOString(),
+    sourceFileName:fileName,raVersion:o.version||'',calib:calibOf(o),saved:o.saved||'',meta,rows:o.results.rows};}
+async function importFiles(files){if(!files.length)return;let ok=0,dup=0;const bad=[];
+  const keys=new Set(ALL.map(r=>r.key));
+  let mo=ALL.reduce((m,r)=>Math.max(m,r.order??0),0);
+  for(const f of files){try{const rec=toRecord(JSON.parse(await f.text()),f.name);if(keys.has(rec.key)){dup++;const old=ALL.find(r=>r.key===rec.key);if(old&&old.calib!==rec.calib){old.calib=rec.calib;await putRec(old);}continue;}keys.add(rec.key);rec.order=++mo;await putRec(rec);ok++;}
+    catch(e){bad.push(`${f.name}(${e.message})`);}}
+  await reload();
+  msg(`取り込み ${ok}件`+(dup?` / 取り込み済みのため省略 ${dup}件`:'')+(bad.length?` / 読み込めなかったファイル: ${bad.join('、')}`:''));
+}
+let lastHandle=null;const PICK_ID='race-explorer';
+async function pickFiles(multiple){if(!window.showOpenFilePicker)return undefined;
+  try{const o={id:PICK_ID,multiple,types:[{description:'JSON',accept:{'application/json':['.json']}}]};if(lastHandle)o.startIn=lastHandle;
+    const hs=await window.showOpenFilePicker(o);lastHandle=hs[0];return Promise.all(hs.map(h=>h.getFile()));}
+  catch(e){if(e.name==='AbortError')return null;return undefined;}}
+$('importBtn').onclick=async()=>{const fs=await pickFiles(true);if(fs===undefined)$('importFile').click();else if(fs)importFiles(fs);};
+$('importFile').onchange=e=>{importFiles([...e.target.files]);e.target.value='';};
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();document.body.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{if(ev==='dragleave'&&e.relatedTarget)return;document.body.classList.remove('over');}));
+document.addEventListener('drop',e=>{e.preventDefault();const fs=[...e.dataTransfer.files].filter(f=>/\.json$/i.test(f.name));if(fs.length)importFiles(fs);});
+
+/* ---------- backup ---------- */
+function stamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}`;}
+async function saveFile(name,text){const blob=new Blob([text],{type:'application/json'});
+  if(window.showSaveFilePicker){try{const o={id:PICK_ID,suggestedName:name,types:[{description:'JSON',accept:{'application/json':['.json']}}]};if(lastHandle)o.startIn=lastHandle;
+    const h=await window.showSaveFilePicker(o);lastHandle=h;const w=await h.createWritable();await w.write(blob);await w.close();return h.name;}catch(e){if(e.name==='AbortError')return null;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);return name;}
+$('backupBtn').onclick=async()=>{if(!ALL.length){msg('書き出すデータがありません');return;}
+  const n=await saveFile(`re-backup-${stamp()}.json`,JSON.stringify({app:'RACE EXPLORER',kind:'backup',version:VERSION,exportedAt:new Date().toISOString(),count:ALL.length,settings:SET,races:ALL},null,1));
+  if(n)msg(`バックアップを書き出しました: ${n}(${ALL.length}件)`);};
+async function restore(f){try{const o=JSON.parse(await f.text());if(o.app!=='RACE EXPLORER'||!Array.isArray(o.races))throw new Error('RACE EXPLORER のバックアップではありません');
+    const keys=new Set(ALL.map(r=>r.key));let ok=0,dup=0;let mo=ALL.reduce((m,r)=>Math.max(m,r.order??0),0);
+    for(const r of [...o.races].sort(raceCmp)){if(!r||!r.meta||!r.rows)continue;if(keys.has(r.key)){dup++;continue;}keys.add(r.key);if(ALL.length)r.order=++mo;await putRec(r);ok++;}
+    if(o.settings&&!SET.swimOrder.length&&!SET.evOrder.length){SET={...SET,...o.settings,id:'__settings__'};await putRec(SET);}
+    await reload();msg(`バックアップから ${ok}件を読み込みました`+(dup?`(既にある ${dup}件は省略)`:''));}
+  catch(e){msg('読み込めませんでした: '+e.message);}}
+$('restoreBtn').onclick=async()=>{const fs=await pickFiles(false);if(fs===undefined)$('restoreFile').click();else if(fs&&fs[0])restore(fs[0]);};
+$('restoreFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f);};
+function arm(btn,label,armedLabel,fn){btn.onclick=()=>{if(btn.dataset.c){delete btn.dataset.c;btn.textContent=label;btn.classList.remove('armed');fn();}
+  else{btn.dataset.c=1;btn.textContent=armedLabel;btn.classList.add('armed');setTimeout(()=>{if(btn.dataset.c){delete btn.dataset.c;btn.textContent=label;btn.classList.remove('armed');}},3000);}};}
+arm($('wipeBtn'),'全データを削除','もう一度押すと全データを削除',async()=>{
+  const localOnly=!!window.reSync&&reSync.connected()&&!confirm('Googleドライブと、同期しているほかの端末からも消しますか?\n\nOK: 次の同期で、すべてから消します\nキャンセル: この端末からだけ消します(次に同期すると、また戻ります)');
+  await clearAll(localOnly);SET={id:'__settings__',swimOrder:[],evOrder:[]};await reload();msg('全データを削除しました');});
+
+/* ---------- view ---------- */
+const swimOf=r=>(r.meta.swimmer||'').trim()||NOSWIM;
+let SET={id:'__settings__',swimOrder:[],evOrder:[]};
+const byList=(list,fallback)=>(a,b)=>{const i=list.indexOf(a),j=list.indexOf(b);if(i>=0&&j>=0)return i-j;if(i>=0)return-1;if(j>=0)return 1;return fallback(a,b);};
+const swimDefault=(a,b)=>a===NOSWIM?1:b===NOSWIM?-1:a.localeCompare(b,'ja');
+const raceDefault=(a,b)=>(a.meta.date||'').localeCompare(b.meta.date||'')||(a.saved||'').localeCompare(b.saved||'');
+const raceCmp=(a,b)=>(a.order??1e9)-(b.order??1e9)||raceDefault(a,b);
+const EV_ORDER=ev=>{const m=/^(L?)(\d+)(\D+)$/.exec(ev||'');if(!m)return[9,9999,ev];const so={Fr:0,Fly:1,Ba:2,Br:3,IM:4}[m[3]]??9;return[m[1]?1:0,+m[2],so];};
+const cmpEv=(a,b)=>{const x=EV_ORDER(a),y=EV_ORDER(b);for(let i=0;i<3;i++){if(x[i]<y[i])return-1;if(x[i]>y[i])return 1;}return 0;};
+const evName=ev=>{const m=/^(L?)(\d+)(\D+)$/.exec(ev||'');if(!m)return ev||'?';const st={Fr:'自由形',Fly:'バタフライ',Ba:'背泳ぎ',Br:'平泳ぎ',IM:'個人メドレー'}[m[3]]||m[3];return`${m[1]?'長水路':'短水路'} ${m[2]}m ${st}`;};
+function chip(label,count,on,fn){const b=document.createElement('button');b.className='chip'+(on?' on':'');b.innerHTML=`${esc(label)}<span class="n">${count}</span>`;b.onclick=fn;return b;}
+let VIEW=[];
+function render(){
+  const swims=[...new Set(ALL.map(swimOf))].sort(byList(SET.swimOrder,swimDefault));
+  if(UI.swimmer!==ALLSWIM&&!swims.includes(UI.swimmer))UI.swimmer=swims[0]||null;
+  const st=$('swimTabs');st.innerHTML='';
+  if(ALL.length)st.appendChild(chip('全員',ALL.length,UI.swimmer===ALLSWIM,()=>{UI.swimmer=ALLSWIM;saveUI();render();}));
+  swims.forEach(s=>st.appendChild(chip(s,ALL.filter(r=>swimOf(r)===s).length,UI.swimmer===s,()=>{UI.swimmer=s;saveUI();render();})));
+  const pool=UI.swimmer===ALLSWIM?ALL:ALL.filter(r=>swimOf(r)===UI.swimmer);
+  const evs=[...new Set(pool.map(r=>r.meta.event||'?'))].sort(byList(SET.evOrder,cmpEv));
+  if(!evs.includes(UI.event))UI.event=evs[0]||null;
+  const et=$('evTabs');et.innerHTML='';
+  evs.forEach(e=>et.appendChild(chip(evName(e),pool.filter(r=>(r.meta.event||'?')===e).length,UI.event===e,()=>{UI.event=e;saveUI();render();})));
+  $('filters').hidden=!ALL.length;$('filters').style.display=ALL.length?'contents':'none';
+  const races=pool.filter(r=>(r.meta.event||'?')===UI.event).sort(raceCmp);VIEW=races;
+  renderTable(races);}
+/* ---------- 保存された行から値を引く ----------
+   RE は指標を計算し直さない。RA の値を読み、レースどうしの差だけを引き算する。
+   例外は Lap ごとのクリーン泳速と DPS(クリーン区間が2つある長水路だけ、距離と時間から合成) */
+// RA の表名の変遷に対応: v12 の「区間」「Lapごと」は v12a で「区間、Lap」に統合、「テンポ詳細」は廃止
+const T_ALIAS={'区間':'区間、Lap','Lapごと':'区間、Lap'};
+const normRows=r=>r.rows.filter(x=>!String(x.table).startsWith('テンポ詳細')).map(x=>T_ALIAS[x.table]?{...x,table:T_ALIAS[x.table]}:x);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const T0='スタートと全体',TP='通過時刻',TS='区間、Lap',TT='ターン',T5='5m区間',T1='スタート(腰トレース・3次元推定)',T2='スタート(着水)',T3='その他(腰トレース)',T4='その他(着水)';
+/* 「-0.08(速い)」「14.41(参考)」などを 数値・桁数・注記 に分ける。数値でなければ v は null */
+function parse(x){if(!x||x.value===''||x.value==null)return null;const t=String(x.value).replace('−','-'),m=/^([+-]?\d+(?:\.(\d+))?)(?:\((.*)\))?$/.exec(t);
+  if(!m)return{v:null,txt:String(x.value)};return{v:+m[1],d:(m[2]||'').length,note:m[3]||'',sd:x.sd!==''&&x.sd!=null?+x.sd:null,sdt:x.sd,sign:m[1][0]==='+'};}
+function prep(r){const m=new Map(),rows=normRows(r);rows.forEach(x=>m.set(x.table+'\u0001'+x.item,x));
+  const get=(t,i)=>parse(m.get(t+'\u0001'+i)),P={},S5={},D=+r.meta.distance;
+  rows.forEach(x=>{if(x.table!==TP)return;const q=/^(\d+)m( 壁)?(?:\((.+?)\))? \/ 時刻$/.exec(x.item);if(!q)return;const p=parse(x);if(!p||p.v==null)return;
+    const k=(m.get(TP+'\u0001'+x.item.replace(/時刻$/,'区分'))||{}).value||q[3]||'推定';P[+q[1]]={...p,e:k==='推定',note:q[2]&&k==='目視'?'参考':p.note};});
+  // v12a までは、映像で見た壁の時刻が通過の表に入らない
+  for(let w=+r.meta.pool;w<D;w+=+r.meta.pool)if(!P[w]){const p=get(T0,`折り返し ${w}m`);if(p)P[w]=p;}
+  if(!P[D]&&r.meta.finalTime!=null)P[D]=parse({value:(+r.meta.finalTime).toFixed(2)});
+  const clean=[];
+  rows.forEach(x=>{let q;if(x.table===T5&&(q=/^(\d+)→(\d+)m \/ 時間$/.exec(x.item))){const n=x.item.replace(/ \/ .*/,''),p=parse(x);if(p)S5[+q[2]]={t:{...p,e:(m.get(T5+'\u0001'+n+' / 区分')||{}).value==='推定'},v:get(T5,n+' / 泳速')};}
+    if(x.table===TS&&(q=/^(\d+)→(\d+)m \/ 種類$/.exec(x.item))&&x.value==='クリーン'){const n=`${q[1]}→${q[2]}m`,t=get(TS,n+' / 時間');if(t)clean.push({a:+q[1],b:+q[2],t,v:get(TS,n+' / 泳速'),dps:get(TS,n+' / DPS')});}});
+  // v12a までは 5m区間 の表がない。5m のクリーン区間だけ流用する
+  clean.forEach(c=>{if(c.b-c.a===5&&!S5[c.b])S5[c.b]={t:{...c.t,e:!!(P[c.a]?.e||P[c.b]?.e)},v:c.v};});
+  return{r,m,get,P,S5,clean,D,L:+r.meta.pool,est:d=>!!P[d]?.e,old:rows.some(x=>x.table===TT)&&!rows.some(x=>x.table===TT&&x.item.startsWith('基準タイム'))};}
+/* 行の定義: 名前, 単位, 値, 良い向き(-1 小さいほど良い / 1 大きいほど良い / 0 決めない), 誤差とみなす幅。any = 推定でなくても幅を使う */
+const row_=(name,unit,f,dir=0,tol=0,o={})=>({name,unit,f,dir,tol,...o});
+const from=(t,item,name,unit,dir=0,tol=0,o={})=>row_(name||item,unit,c=>c.get(t,item),dir,tol,{src:t+'\u0001'+item,...o});
+const passRow=(d,name,o={})=>row_(name,'s',c=>c.P[d]||null,-1,.1,o);
+const KEYR={key:true};
+// 公式RTがないレースで、RA が目視の足離れから出した参考値。両方にコマの間隔の誤差(約30fpsで±0.03秒)があるので、0.05秒以内の差は誤差とみなす
+const refRT=()=>from(T0,'参考RT(足離れの目視)','RT(足離れの目視)','s',-1,.05,{any:1,note:'参考'});
+// RA は離台時の腰の位置を「X / 高さ」の1行で保存する。高さは「飛び出し」、X は「詳細」に分けて出す
+const HX=T1+'\u0001離台時の腰の位置 X / 高さ';
+const hipPos=(i,name,o={})=>row_(name,'m',c=>{const x=c.m.get(HX);return x?parse({value:String(x.value).split(' / ')[i]}):null;},0,0,o);
+function buildRows(C){const {D,L}=C[0],walls=[];for(let w=L;w<D;w+=L)walls.push(w);
+  const A=(t,i,n,u,dir,tol,o)=>from(t,i,n,u,dir,tol,o);
+  const basic=[{g:'全体'},row_('タイム','s',c=>c.P[D]||null,-1,0,KEYR),A(T0,'公式RT','','s',-1),refRT(),passRow(15,'15m 通過',KEYR),...walls.map(w=>passRow(w,`折り返し ${w}m`,{note:'参考'})),
+    A(T0,'ストローク数','','回'),A(T0,'呼吸数','','回'),A(T0,'テンポ(全体)','','s/ストローク'),A(T0,'クリーン区間 平均泳速','','m/s',1,.03,{any:1}),A(T0,'ストローク区間 平均泳速','','m/s',1,.02,{any:1})];
+  walls.forEach(w=>{const tr=(i,n,dir,tol,pts,o={})=>row_(n||i,'s',c=>{const p=c.get(TT,`${i} / ${w}m`);return p&&{...p,e:pts.some(c.est),old:o.loss&&c.old};},dir,tol,{src:TT+'\u0001'+`${i} / ${w}m`,...o});
+    basic.push({g:`ターン ${w}m`},tr('ターンタイム(In5+Out10)','',-1,.1,[w-5,w+10]),tr('ターン損失(+ 遅い / − 速い)','',-1,.15,[w-10,w-5,w+10],{loss:1,key:true,any:1}),tr('基準タイム(直前の泳速で15m)','',0,.3,[w-10,w-5]),
+      tr('In5','',-1,.1,[w-5]),tr('Out10','',-1,.1,[w+10]),tr('Out15','',-1,.1,[w+15]),tr('浮き上がり→1かき目','',0,0,[]));});
+  const sec=[];
+  for(let d=5;d<=D;d+=5){const wall=d===D?' ゴール':d%L===0?' 壁':'',n=`${d-5}→${d}m`;
+    if(UI.view==='pass')sec.push(passRow(d,d+'m'+wall));
+    else if(UI.view==='seg')sec.push(row_(n,'s',c=>c.S5[d]?.t||null,-1,.1));
+    else sec.push(row_(n,'m/s',c=>{const q=c.S5[d];return q&&q.v?{...q.v,e:q.t.e,gap:q.t.v}:null;},1,.1));}
+  for(let k=1;k<=D/L;k++){const n=i=>TS+'\u0001'+`Lap${k} / ${i}`,own=c=>c.clean.filter(g=>Math.floor(g.a/L)+1===k);
+    const vk=c=>{const a=own(c);if(a.length<2)return a[0]?.v||null;const t=a.reduce((s,g)=>s+g.t.v,0);return{v:+(a.reduce((s,g)=>s+g.b-g.a,0)/t).toFixed(2),d:2};};
+    const dps=c=>{const a=own(c);if(a.length<2)return a[0]?.dps||null;const v=vk(c),t=c.get(TS,`Lap${k} / テンポ`);return v&&t?{v:+(v.v*t.v).toFixed(2),d:2}:null;};
+    sec.push({g:'Lap'+k},A(TS,`Lap${k} / ストローク数`,'ストローク数','回'),A(TS,`Lap${k} / 呼吸`,'呼吸','回'),A(TS,`Lap${k} / テンポ`,'テンポ','s'),row_('クリーン泳速','m/s',vk,1,.03,{any:1,seg:c=>own(c).map(g=>`${g.a}→${g.b}m`).join('、')}),
+      A(TS,`Lap${k} / ストローク区間泳速`,'ストローク区間泳速','m/s',1,.02,{any:1}),row_('DPS','m',dps,1,.02,{any:1}));}
+  const start=[{g:'飛び出し'},A(T0,'公式RT','','s',-1),refRT(),A(T1,'水平速度(全点に直線を当てはめ)','水平速度','m/s',1,0,KEYR),A(T1,'飛び出し角度(水平から、上向き +)','飛び出し角度(上向き +)','°'),A(T1,'離台時の速さ(合成)','離台時の速さ','m/s',1),hipPos(1,'離台時の高さ'),
+    {g:'入水'},A(T2,'指先 着水距離','','m'),A(T2,'頭頂 着水距離','','m'),A(T1,'腰の着水位置 X(計算)','腰の着水距離(計算)','m'),A(T2,'つま先 着水距離','','m'),A(T2,'入水孔直径(指先〜つま先の着水位置)','入水孔直径','m'),A(T1,'入水角度(水平から下向き)','入水角度(下向き)','°'),A(T1,'着水時の速さ(合成)','着水時の速さ','m/s'),
+    A(T2,'指先着水時の姿勢角(指先−重心)','姿勢角(指先着水時)','°'),A(T2,'指先着水時の迎角','迎角(指先着水時)','°'),A(T2,'頭頂着水時の姿勢角(頭頂−重心)','姿勢角(頭頂着水時)','°'),A(T2,'頭頂着水時の迎角','迎角(頭頂着水時)','°'),
+    {g:'水中から15mまで'},A(T0,'浮き上がり','浮き上がりの時刻','s'),A(T0,'1ストローク目エントリー','','s'),passRow(15,'15m 通過',KEYR)];
+  /* 詳細: 上の表に使わなかった行をすべて入れる(RA の項目が増えても抜け落ちない) */
+  const used=new Set([...basic,...sec,...start].map(q=>q.src).filter(Boolean)),more={sec:[],start:[]},seen=new Map();
+  const skip=x=>/^(プール|種目|タイム|15m 通過|折り返し \d+m)$/.test(x.item)||/ \/ (点の数|種類|使ったエントリー|カメラ間差|区分|注意)$/.test(x.item)||(x.table===TP&&/ \/ 時刻$/.test(x.item))||x.table===T5||(x.table===TS&&/ \/ DPS$/.test(x.item))||/^基準泳速/.test(x.item);
+  const RANK=[T0,TP,TS,TT,T1,T2,T3,T4];
+  C.forEach(c=>{let prev=null;normRows(c.r).forEach(x=>{const k=x.table+'\u0001'+x.item;if(used.has(k)||skip(x))return;if(!seen.has(k)){const L_=more[[T1,T2,T3,T4].includes(x.table)?'start':'sec'],i=prev?L_.findIndex(q=>q.src===prev):-1,q=k===HX?hipPos(0,'離台時の腰の位置 X',{src:k}):A(x.table,x.item,'',x.unit||(x.table===TT?'s':''));q.table=x.table;if(i>=0&&L_[i].table===x.table)L_.splice(i+1,0,q);else L_.push(q);seen.set(k,q);}prev=k;});});
+  const dn=q=>q.table===TP||q.table===TS?parseInt(/\u0001(\d+)/.exec(q.src)?.[1]??999):0;const rk=q=>{const i=RANK.indexOf(q.table);return i<0?99:i;};for(const k in more)more[k]=more[k].map((q,i)=>[q,i]).sort((a,b)=>rk(a[0])-rk(b[0])||dn(a[0])-dn(b[0])||a[1]-b[1]).map(a=>a[0]);
+  return{basic,sec,start,more};}
+const num=(x,d,sign)=>(x<0?'−':sign&&x>0?'+':'')+Math.abs(x).toFixed(d);
+function diffCell(q,x,b){if(!x||!b||x.v==null||b.v==null)return'';if(x.old||b.old)return x.old&&b.old?diffNum(q,x,b):'<span class="dim">比べない</span>';return diffNum(q,x,b);}
+function diffNum(q,x,b){const d=Math.max(x.d,b.d),raw=+(x.v-b.v).toFixed(d),gap=x.gap!=null&&b.gap!=null?Math.abs(x.gap-b.gap):Math.abs(raw);
+  const err=(q.tol&&(q.any||x.e||b.e)&&gap<=q.tol+1e-9)||(x.sd!=null&&b.sd!=null&&Math.abs(raw)<=Math.hypot(x.sd,b.sd)+1e-9);
+  return`<span class="${err||raw===0?'dim':!q.dir?'neu':raw*q.dir>0?'good':'bad'}">${raw===0?'±0':num(raw,d,true)}</span>`;}
+function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.length<2;$('delMode').disabled=!races.length;
+  if(!ALL.length){DEL=false;wrap.innerHTML=`<div class="empty"><b>まだレースがありません。</b><br>「RA の分析データを取り込む」で、RACE ANALYZER v12 以降で保存した .json を選んでください(複数可)。</div>`;return;}
+  if(!races.length){wrap.innerHTML='<div class="empty">この条件のレースはありません。</div>';return;}
+  const pos=[wrap.scrollLeft,wrap.scrollTop],bk=UI.swimmer+'|'+UI.event,C=races.map(prep),multi=UI.swimmer===ALLSWIM,cmp=races.length>1;
+  const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),span=cmp?2:1,n=races.length,bc=i=>cmp&&i===bi?'base':'';
+  const {basic,sec,start,more}=buildRows(C);
+  const line=(q,cls='')=>{if(q.g)return`<tr class="grp"><td class="item">${esc(q.g)}</td>${C.map((_,i)=>`<td colspan="${span}" class="${bc(i)}"></td>`).join('')}</tr>`;
+    const X=C.map(c=>q.f(c));if(!X.some(Boolean))return'';   // どのレースにも値がない行は出さない
+    return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(q.name)} <span class="unit">${esc(q.unit)}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?esc(x.txt):(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
+        +(x.old?'<span class="old">旧定義</span>':'')+(q.note&&x.note===q.note?`<span class="old">${q.note}</span>`:'')+(UI.pm&&x.sd!=null?`<span class="pm">±${esc(x.sdt)}</span>`:'');
+      const tip=q.seg&&x?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp?'v':''} ${bc(i)}"${tip}>${v}</td>`+(cmp?`<td class="df ${bc(i)}">${i===bi?'':diffCell(q,x,X[bi])}</td>`:'');}).join('')+'</tr>';};
+  // 見出しだけで中身のない組は出さない
+  const lines=Q=>{let h='',g='';Q.forEach(q=>{if(q.g){g=line(q);return;}const t=line(q);if(t){h+=g+t;g='';}});return h;};
+  const big=(t,x='')=>`<tr class="big"><td class="item">${t}</td><td colspan="${n*span}">${x}</td></tr>`;
+  const det=k=>{const h=more[k].map(q=>line(q,'det')).join('');return h?`<tr class="dt"><td class="item"><button data-det="${k}" aria-expanded="${!!UI.open[k]}">${UI.open[k]?'▼':'▶'} 詳細</button></td><td colspan="${n*span}"></td></tr>`+(UI.open[k]?h:''):'';};
+  let h=`<table><thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
+    +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button><button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
+  h+=big('基本情報')+lines(basic);
+  h+=big('区間分析',`<span class="seg"><span class="lbl">表示</span>${[['pass','通過'],['seg','5m区間'],['spd','泳速']].map(([k,t])=>`<button data-view="${k}" class="${UI.view===k?'on':''}" aria-pressed="${UI.view===k}">${t}</button>`).join('')}</span>`)+lines(sec)+det('sec');
+  h+=big('スタート分析')+lines(start)+det('start')+'</tbody></table>';
+  wrap.innerHTML=h;wrap.scrollLeft=pos[0];wrap.scrollTop=pos[1];
+  const on=(a,fn)=>wrap.querySelectorAll(`button[data-${a}]`).forEach(b=>b.onclick=()=>fn(b));
+  on('base',b=>{UI.base[bk]=b.dataset.base;saveUI();render();});
+  on('view',b=>{UI.view=b.dataset.view;saveUI();render();});
+  on('det',b=>{UI.open[b.dataset.det]=!UI.open[b.dataset.det];saveUI();render();});
+  on('mv',async b=>{const i=+b.dataset.i,j=i+(+b.dataset.mv);const a=races[i],c=races[j];if(!a||!c)return;if(!UI.base[bk]){UI.base[bk]=base;saveUI();}
+    const t=a.order;a.order=c.order;c.order=t;if(a.order===c.order){c.order=a.order+(j>i?1:-1);}await putRec(a);await putRec(c);await reload();});
+  wrap.querySelectorAll('button[data-del]').forEach(b=>arm(b,'削除','もう一度',async()=>{await delRec(b.dataset.del);await reload();msg('レースを1件削除しました');}));}
+$('showPm').checked=UI.pm;$('showPm').onchange=e=>{UI.pm=e.target.checked;saveUI();render();};
+function setDel(on){DEL=on;$('delMode').className=on?'on':'';$('delMode').setAttribute('aria-pressed',on);$('delMode').textContent=on?'削除を終える':'レースを削除';render();if(on)msg('消すレースの列の「削除」を2回押してください');}
+$('delMode').onclick=()=>setDel(!DEL);
+$('mngBtn').onclick=()=>{const x=$('mngBox');x.hidden=!x.hidden;$('mngBtn').textContent='データ管理 '+(x.hidden?'▼':'▲');$('mngBtn').setAttribute('aria-expanded',!x.hidden);if(x.hidden&&DEL)setDel(false);};
+
+/* ---------- 並べ替えパネル(DE と同じ: 左端の ≡ をドラッグ) ---------- */
+const OV={k:'race',dirty:false,lists:null};
+function ovItems(k){const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  if(k==='race')return VIEW.map(r=>({id:r.id,html:`<span class="d">${esc(r.meta.date||'日付なし')}</span><span>${esc(r.meta.meet||'')}</span><span class="x">${esc(swimOf(r))} / ${esc(evName(r.meta.event))}</span><span class="x">${r.meta.finalTime!=null?(+r.meta.finalTime).toFixed(2)+' s':''}</span>`}));
+  if(k==='swim')return[...new Set(ALL.map(swimOf))].sort(byList(SET.swimOrder,swimDefault)).map(s=>({id:s,html:`<span>${esc(s)}</span><span class="x">${ALL.filter(r=>swimOf(r)===s).length}件</span>`}));
+  return[...new Set(ALL.map(r=>r.meta.event||'?'))].sort(byList(SET.evOrder,cmpEv)).map(e=>({id:e,html:`<span>${esc(evName(e))}</span><span class="x">${ALL.filter(r=>(r.meta.event||'?')===e).length}件</span>`}));}
+function ovShow(k){OV.k=k;document.querySelectorAll('#ovTabs button').forEach(b=>b.className=b.dataset.k===k?'on':'');
+  $('ovHint').textContent=k==='race'?`いま表示中のタブ(${UI.swimmer==='__all__'?'全員':UI.swimmer} / ${evName(UI.event)})のレースを、表の左から右の順に並べます。左端の ≡ をドラッグしてください。`:
+    k==='swim'?'泳者タブの並び順です。左端の ≡ をドラッグしてください(「全員」は常に先頭)。':'種目タブの並び順です(全泳者で共通)。左端の ≡ をドラッグしてください。';
+  const box=$('slist');box.innerHTML='';const its=OV.lists[k];
+  if(!its.length){box.innerHTML='<p class="hint">並べ替える項目がありません。</p>';return;}
+  its.forEach(it=>{const d=document.createElement('div');d.className='srow';d.dataset.id=it.id;d.innerHTML=`<span class="h" aria-label="ドラッグして移動">≡</span><span class="b">${it.html}</span>`;box.appendChild(d);});}
+function readList(){OV.lists[OV.k]=[...$('slist').querySelectorAll('.srow')].map(d=>OV.lists[OV.k].find(it=>it.id===d.dataset.id));}
+$('sortBtn').onclick=()=>{OV.lists={race:ovItems('race'),swim:ovItems('swim'),ev:ovItems('ev')};OV.dirty=false;$('ov').hidden=false;ovShow('race');};
+document.querySelectorAll('#ovTabs button').forEach(b=>b.onclick=()=>{readList();ovShow(b.dataset.k);});
+let drag=null;
+$('slist').addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(!h)return;e.preventDefault();const row=h.parentElement;row.classList.add('drag');h.setPointerCapture(e.pointerId);drag={row,h,y:e.clientY};});
+$('slist').addEventListener('pointermove',e=>{if(!drag)return;const box=$('slist');const rows=[...box.querySelectorAll('.srow')];
+  for(const r of rows){if(r===drag.row)continue;const b=r.getBoundingClientRect();if(e.clientY<b.top||e.clientY>b.bottom)continue;
+    const before=drag.row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_PRECEDING;
+    if(before&&e.clientY<b.top+b.height/2){box.insertBefore(drag.row,r);OV.dirty=true;}
+    else if(!before&&e.clientY>b.top+b.height/2){box.insertBefore(drag.row,r.nextElementSibling);OV.dirty=true;}
+    break;}
+  const b=box.getBoundingClientRect();if(e.clientY<b.top+30)box.scrollTop-=10;else if(e.clientY>b.bottom-30)box.scrollTop+=10;});
+const endDrag=()=>{if(drag){drag.row.classList.remove('drag');drag=null;}};
+$('slist').addEventListener('pointerup',endDrag);$('slist').addEventListener('pointercancel',endDrag);
+function closeOv(){$('ov').hidden=true;const c=$('ovCancel');delete c.dataset.c;c.textContent='キャンセル';c.classList.remove('armed');}
+$('ovCancel').onclick=()=>{const c=$('ovCancel');if(!OV.dirty||c.dataset.c){closeOv();return;}c.dataset.c=1;c.textContent='変更を破棄して閉じる';c.classList.add('armed');};
+$('ovDone').onclick=async()=>{readList();
+  const L=OV.lists;const orders=VIEW.map(r=>r.order).sort((a,b)=>a-b);
+  for(let i=0;i<L.race.length;i++){const r=ALL.find(x=>x.id===L.race[i].id);if(r&&r.order!==orders[i]){r.order=orders[i];await putRec(r);}}
+  SET.swimOrder=L.swim.map(x=>x.id);SET.evOrder=L.ev.map(x=>x.id);SET.id='__settings__';await putRec(SET);
+  closeOv();await reload();msg('並べ替えを保存しました');};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)$('ovCancel').click();});
+
+async function reload(){const all=await getAll();const st=all.find(r=>r.id==='__settings__');if(st)SET={swimOrder:[],evOrder:[],...st};
+  ALL=all.filter(r=>r.id!=='__settings__');
+  if(ALL.some(r=>r.order==null)){let mo=ALL.reduce((m,r)=>Math.max(m,r.order??0),0);for(const r of [...ALL].filter(r=>r.order==null).sort(raceDefault)){r.order=++mo;await putRec(r);}}
+  ALL.sort((a,b)=>(b.importedAt||'').localeCompare(a.importedAt||''));render();}
+const opened=openDB().then(d=>{db=d;return reload();});
+/* 同期(sync/app.js)からの読み書きの窓口 */
+window.raceStore={opened,get:id=>tx('readonly',s=>s.get(id)),putRec,delRec,reload,all:async()=>(await getAll()).filter(r=>r.id!=='__settings__'),settings:()=>SET,saveSettings:v=>{SET={...SET,...v,id:'__settings__'};return putRec(SET);}};
+opened.catch(e=>{$('tableWrap').innerHTML=`<div class="empty">ブラウザの保存領域(IndexedDB)を開けませんでした: ${e.message}</div>`;});
+})();
+</script>
+</body>
+</html>
