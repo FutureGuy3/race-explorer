@@ -97,7 +97,7 @@ async function sync(page) {
       assert.equal(a.url(), server.url); assert.equal(live(drive, 'folder')[0].name, 'RACE EXPLORER');
       assert.match(await sync(b), /3件を受け取りました/);
       assert.deepEqual(await all(b), await all(a)); assert.deepEqual(await names(b), ['RA_2.json', 'RA_1.json', 'RA_3.json']);
-      const n = drive.n; assert.equal(await sync(a), '同期しました。'); assert.equal(drive.consents, 2); assert(drive.n - n <= 1, '変わらなければ中身は送らない');
+      const n = drive.n; assert.equal(await sync(a), '同期が終わりました。'); assert.equal(drive.consents, 2); assert(drive.n - n <= 1, '変わらなければ中身は送らない');
     });
     test('泳者タブと種目タブの並び順も届く', async (a, b) => {
       await load(a, race(1, { swimmer: '選手1' }), race(2, { swimmer: '選手2' })); await manage(a);
@@ -160,6 +160,11 @@ async function sync(page) {
       const out = []; // 保管庫を共有するので、1つずつ
       for (const p of [a, b]) { await load(p, ...files); await p.locator('#showPm').check(); await p.locator('button[data-det]').first().click(); out.push([await table(p), (await all(p)).map(({ id, importedAt, ...r }) => r)]); }
       assert(out[0][0].length > 2000); assert.deepEqual(out[0], out[1]);
+    });
+    test('表の作り直しが遅くても失敗しても、終わったことが分かり、閉じられる', async (a) => {
+      await load(a, race(1)); await sync(a); await a.evaluate(() => { window.raceStore.reload = () => new Promise((_, no) => setTimeout(() => no(new Error('x')), 700)); });
+      await a.locator('#syncBtn').click(); await a.locator('#syncDialog p', { hasText: '画面を更新しています' }).waitFor(); assert.equal(await a.locator('#syncDialog button').count(), 0);
+      await a.locator('#syncDialog button', { hasText: '閉じる' }).waitFor(); assert.match(await a.locator('#syncDialog p').innerText(), /同期が終わりました[\s\S]*開き直して/);
     });
     // 互いに関係しないので、3つずつ並べて走らせる
     await Promise.all([0, 1, 2].map(async () => { while (tests.length) await tests.shift()(); }));
