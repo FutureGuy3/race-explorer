@@ -186,6 +186,7 @@ export function createSync(adapter) {
     d.buttons(['中止', () => abort.abort()]);
     d.say('準備しています…');
     let lock = null;
+    let result = '';
     try {
       await settle();
       lock = await navigator.wakeLock?.request('screen').catch(() => null);
@@ -195,16 +196,20 @@ export function createSync(adapter) {
       const parts = [[r.sent, '件を送りました'], [r.received, '件を受け取りました'], [r.removed, '件を、ほかの端末での削除に合わせて消しました']]
         .filter(([n]) => n).map(([n, t]) => `${n}${t}`);
       if (r.missing) parts.push(`${r.missing}件は、ドライブに中身が見つからず受け取れませんでした`);
-      d.say(parts.length ? `${parts.join('。')}。` : '同期しました。');
+      result = parts.length ? `同期が終わりました。${parts.join('。')}。` : '同期が終わりました。';
     } catch (e) {
       console.warn(e);
       if (e.code === 'expired') connection.forget();
-      d.say(errorText(e));
+      result = errorText(e);
     } finally {
-      await adapter.changed();
+      // 件数が多いと、表の作り直しに時間がかかる。その間は「中止」を出さない
+      d.say(`${result}\n\n画面を更新しています…`);
+      d.buttons();
+      await Promise.resolve().then(() => adapter.changed()).catch((e) => { console.warn(e); result += '\n\n画面を更新できませんでした。ページを開き直してください。'; });
       applying = false;
       running = false;
       lock?.release().catch(() => {});
+      d.say(result);
       d.buttons(['閉じる', () => d.close(), true]);
       showStatus();
     }
