@@ -106,13 +106,41 @@ tr.dt button{border:0;background:none;color:var(--muted);padding:2px 0}
 .legend{margin-top:10px}.legend summary{cursor:pointer;color:var(--muted);font-size:13px}.legend p{margin:4px 0}
 .bar .grpx{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 body.over::after{content:"ここに放すと取り込みます";position:fixed;inset:8px;z-index:60;border:3px dashed var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,transparent);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--accent);pointer-events:none}
+/* スマホ(DE と同じ考え方): 項目名を狭くして折り返し、差は値の下に置く。JS の NARROW と同じ条件にする */
+@media (max-width:700px),(max-height:480px){
+  body{padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px));padding-top:8px}
+  .top{margin-bottom:6px}.top p{display:none}
+  .bar{padding:6px 8px;gap:6px 8px;margin-bottom:6px}
+  .bar .grpx{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+  .bar .grpx .grpx{overflow:visible;max-width:none}
+  .bar .grpx button,.bar .lbl{white-space:nowrap;flex:none}
+  .bar .sp,.bar .msg:empty{display:none}
+  .tablewrap{max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px)}
+}
+table.nar{table-layout:fixed;font-size:12.5px}
+table.nar col.ci{width:92px}
+table.nar th,table.nar td{padding:4px 6px;white-space:normal;overflow-wrap:anywhere}
+table.nar th.item,table.nar td.item{min-width:0;max-width:none;font-size:11px;line-height:1.35;padding:4px 5px}
+table.nar .unit{font-size:10.5px}
+table.nar td.num{border-right:1px solid var(--line);line-height:1.35;vertical-align:top}
+table.nar .dv{display:block;font-size:11px;min-height:1.35em}
+table.nar .old{display:block;margin-left:0;font-size:10.5px}
+table.nar .pm{display:block;margin-left:0}
+table.nar .colhead{min-width:0;align-items:stretch;gap:1px;line-height:1.35}
+table.nar .colhead .d{font-size:11.5px;white-space:nowrap}
+table.nar .colhead .m{font-size:11px;max-width:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+table.nar .colhead .ops button{flex:1;padding:5px 2px;font-size:11px;white-space:nowrap}
+table.nar tr.big td{padding:6px 5px}
+table.nar tr.big td.item{font-size:12.5px;white-space:normal}
+table.nar tr.big .seg{position:sticky;left:98px;width:fit-content}
+table.nar tr.dt button{padding:5px 0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
 <div class="top">
-  <h1>RACE EXPLORER<small id="ver">v3c</small></h1>
+  <h1>RACE EXPLORER<small id="ver">v3d</small></h1>
   <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
 </div>
 
@@ -159,7 +187,7 @@ body.over::after{content:"ここに放すと取り込みます";position:fixed;i
 <script>
 (function(){
 'use strict';
-const VERSION='v3c';
+const VERSION='v3d';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 
@@ -330,23 +358,29 @@ function diffCell(q,x,b){if(!x||!b||x.v==null||b.v==null)return'';if(x.old||b.ol
 function diffNum(q,x,b){const d=Math.max(x.d,b.d),raw=+(x.v-b.v).toFixed(d),gap=x.gap!=null&&b.gap!=null?Math.abs(x.gap-b.gap):Math.abs(raw);
   const err=(q.tol&&(q.any||x.e||b.e)&&gap<=q.tol+1e-9)||(x.sd!=null&&b.sd!=null&&Math.abs(raw)<=Math.hypot(x.sd,b.sd)+1e-9);
   return`<span class="${err||raw===0?'dim':!q.dir?'neu':raw*q.dir>0?'good':'bad'}">${raw===0?'±0':num(raw,d,true)}</span>`;}
+/* スマホ用の表。列幅は、4レース以上なら次の列が少し見えるように決める(横に続きがあると分かるように) */
+const NARROW=matchMedia('(max-width:700px),(max-height:480px)'),NAME_W=92;
+const SHORT={'クリーン区間 平均泳速':'クリーン泳速','ストローク区間 平均泳速':'ストローク区間泳速','ターンタイム(In5+Out10)':'ターンタイム','ターン損失(+ 遅い / − 速い)':'ターン損失(+遅い)','基準タイム(直前の泳速で15m)':'基準タイム',
+  '飛び出し角度(上向き +)':'飛び出し角度','入水角度(下向き)':'入水角度','腰の着水距離(計算)':'腰 着水距離(計算)','姿勢角(指先着水時)':'姿勢角(指先)','迎角(指先着水時)':'迎角(指先)','姿勢角(頭頂着水時)':'姿勢角(頭頂)','迎角(頭頂着水時)':'迎角(頭頂)','1ストローク目エントリー':'1かき目エントリー','s/ストローク':'s'};
+const colW=n=>{const w=$('tableWrap').parentElement.clientWidth-parseFloat(getComputedStyle(document.body).paddingLeft)-parseFloat(getComputedStyle(document.body).paddingRight)-2-NAME_W,cap=Math.max(1,Math.floor(w/84));
+  return Math.floor(n<=cap?Math.min(n===1?200:130,w/n):Math.max(76,w/(cap+.25)));};
 function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.length<2;$('delMode').disabled=!races.length;
   if(!ALL.length){DEL=false;wrap.innerHTML=`<div class="empty"><b>まだレースがありません。</b><br>「RA の分析データを取り込む」で、RACE ANALYZER v12 以降で保存した .json を選んでください(複数可)。</div>`;return;}
   if(!races.length){wrap.innerHTML='<div class="empty">この条件のレースはありません。</div>';return;}
-  const pos=[wrap.scrollLeft,wrap.scrollTop],bk=UI.swimmer+'|'+UI.event,C=races.map(prep),multi=UI.swimmer===ALLSWIM,cmp=races.length>1;
-  const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),span=cmp?2:1,n=races.length,bc=i=>cmp&&i===bi?'base':'';
+  const pos=[wrap.scrollLeft,wrap.scrollTop],bk=UI.swimmer+'|'+UI.event,C=races.map(prep),multi=UI.swimmer===ALLSWIM,cmp=races.length>1,nar=NARROW.matches,sh=t=>nar&&SHORT[t]||t;
+  const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),span=cmp&&!nar?2:1,n=races.length,bc=i=>cmp&&i===bi?'base':'';
   const {basic,sec,start,more}=buildRows(C);
   const line=(q,cls='')=>{if(q.g)return`<tr class="grp"><td class="item">${esc(q.g)}</td>${C.map((_,i)=>`<td colspan="${span}" class="${bc(i)}"></td>`).join('')}</tr>`;
     const X=C.map(c=>q.f(c));if(!X.some(Boolean))return'';   // どのレースにも値がない行は出さない
-    return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(q.name)} <span class="unit">${esc(q.unit)}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?esc(x.txt):(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
+    return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(sh(q.name))} <span class="unit">${esc(sh(q.unit))}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?esc(x.txt):(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
         +(x.old?'<span class="old">旧定義</span>':'')+(q.note&&x.note===q.note?`<span class="old">${q.note}</span>`:'')+(UI.pm&&x.sd!=null?`<span class="pm">±${esc(x.sdt)}</span>`:'');
-      const tip=q.seg&&x?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp?'v':''} ${bc(i)}"${tip}>${v}</td>`+(cmp?`<td class="df ${bc(i)}">${i===bi?'':diffCell(q,x,X[bi])}</td>`:'');}).join('')+'</tr>';};
+      const df=cmp&&i!==bi?diffCell(q,x,X[bi]):'',tip=q.seg&&x?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp&&!nar?'v':''} ${bc(i)}"${tip}>${v}${nar&&cmp&&i!==bi?`<span class="dv">${df}</span>`:''}</td>`+(cmp&&!nar?`<td class="df ${bc(i)}">${df}</td>`:'');}).join('')+'</tr>';};
   // 見出しだけで中身のない組は出さない
   const lines=Q=>{let h='',g='';Q.forEach(q=>{if(q.g){g=line(q);return;}const t=line(q);if(t){h+=g+t;g='';}});return h;};
   const big=(t,x='')=>`<tr class="big"><td class="item">${t}</td><td colspan="${n*span}">${x}</td></tr>`;
   const det=k=>{const h=more[k].map(q=>line(q,'det')).join('');return h?`<tr class="dt"><td class="item"><button data-det="${k}" aria-expanded="${!!UI.open[k]}">${UI.open[k]?'▼':'▶'} 詳細</button></td><td colspan="${n*span}"></td></tr>`+(UI.open[k]?h:''):'';};
-  let h=`<table><thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
-    +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button><button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
+  const W=nar?colW(n):0;let h=(nar?`<table class="nar" style="width:${NAME_W+W*n}px"><colgroup><col class="ci">${`<col style="width:${W}px">`.repeat(n)}</colgroup>`:'<table>')+`<thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
+    +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?(nar?'':`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button>`)+`<button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
   h+=big('基本情報')+lines(basic);
   h+=big('区間分析',`<span class="seg"><span class="lbl">表示</span>${[['pass','通過'],['seg','5m区間'],['spd','泳速']].map(([k,t])=>`<button data-view="${k}" class="${UI.view===k?'on':''}" aria-pressed="${UI.view===k}">${t}</button>`).join('')}</span>`)+lines(sec)+det('sec');
   h+=big('スタート分析')+lines(start)+det('start')+'</tbody></table>';
@@ -358,6 +392,7 @@ function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.l
   on('mv',async b=>{const i=+b.dataset.i,j=i+(+b.dataset.mv);const a=races[i],c=races[j];if(!a||!c)return;if(!UI.base[bk]){UI.base[bk]=base;saveUI();}
     const t=a.order;a.order=c.order;c.order=t;if(a.order===c.order){c.order=a.order+(j>i?1:-1);}await putRec(a);await putRec(c);await reload();});
   wrap.querySelectorAll('button[data-del]').forEach(b=>arm(b,'削除','もう一度',async()=>{await delRec(b.dataset.del);await reload();msg('レースを1件削除しました');}));}
+let rzW=innerWidth,rzN=NARROW.matches;addEventListener('resize',()=>{if(innerWidth===rzW&&NARROW.matches===rzN)return;rzW=innerWidth;if(NARROW.matches||rzN){rzN=NARROW.matches;if(db)render();}});
 $('showPm').checked=UI.pm;$('showPm').onchange=e=>{UI.pm=e.target.checked;saveUI();render();};
 function setDel(on){DEL=on;$('delMode').className=on?'on':'';$('delMode').setAttribute('aria-pressed',on);$('delMode').textContent=on?'削除を終える':'レースを削除';render();if(on)msg('消すレースの列の「削除」を2回押してください');}
 $('delMode').onclick=()=>setDel(!DEL);
