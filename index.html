@@ -93,7 +93,14 @@ thead tr.rc th{background:var(--band)}
 .colhead{min-width:140px}
 .tag{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted);font-weight:500}
 th.base,td.base{background:color-mix(in srgb,var(--accent) 9%,var(--surface))!important}
-td.v{padding-right:4px}td.df{padding-left:4px;min-width:66px;border-right:1px solid var(--line);font-family:var(--f-num);font-size:12px}
+/* PC・iPad の表: 差は値の下に小さく出し、列を狭くして多くのレースを並べる */
+table.wide th:not(.item),table.wide td:not(.item){padding:4px 7px}
+table.wide td.num,table.wide tr.grp td:not(.item),table.wide thead th:not(.item){border-right:1px solid var(--line)}
+table.wide td.num{line-height:1.35;vertical-align:top}table.wide td.item{vertical-align:top}
+table.wide .colhead{min-width:0;width:88px;margin-left:auto}table.wide .tx{display:inline-block;max-width:88px;white-space:normal}table.wide .colhead .m{max-width:100%;overflow-wrap:anywhere}
+table.wide .colhead .ops{flex-wrap:wrap;justify-content:flex-end}
+table.wide td.num .old,table.wide td.num .pm{display:block;margin-left:0}
+.dv{display:block;font-size:11px;min-height:1.35em;font-weight:400}
 .good{color:var(--ok);font-weight:600}.bad{color:var(--rope);font-weight:600}.neu{color:var(--ink)}.dim{color:var(--muted);opacity:.65;font-weight:400}
 .old{font-size:11px;color:var(--warn);margin-left:4px;font-family:var(--f-ui)}
 tr.big td{background:var(--band)!important;border-top:2px solid var(--accent);text-align:left;padding:8px 10px}
@@ -137,7 +144,6 @@ table.nar th,table.nar td{padding:4px 6px;white-space:normal;overflow-wrap:anywh
 table.nar th.item,table.nar td.item{min-width:0;max-width:none;font-size:11px;line-height:1.35;padding:4px 5px}
 table.nar .unit{font-size:10.5px}
 table.nar td.num{border-right:1px solid var(--line);line-height:1.35;vertical-align:top}
-table.nar .dv{display:block;font-size:11px;min-height:1.35em}
 table.nar .old{display:block;margin-left:0;font-size:10.5px}
 table.nar .pm{display:block;margin-left:0}
 table.nar .colhead{min-width:0;align-items:stretch;gap:1px;line-height:1.35}
@@ -156,7 +162,7 @@ table.nar tr.dt button{padding:5px 0}
 <body>
 
 <div class="top">
-  <h1>RACE EXPLORER<small id="ver">v3g</small></h1>
+  <h1>RACE EXPLORER<small id="ver">v3h</small></h1>
   <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
 </div>
 
@@ -216,7 +222,7 @@ table.nar tr.dt button{padding:5px 0}
 <script>
 (function(){
 'use strict';
-const VERSION='v3g';
+const VERSION='v3h';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 
@@ -400,18 +406,18 @@ function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.l
   if(!ALL.length){DEL=false;wrap.innerHTML=`<div class="empty"><b>まだレースがありません。</b><br>「RA の分析データを取り込む」で、RACE ANALYZER v12 以降で保存した .json を選んでください(複数可)。<br>以前に自分で分析した値は「手入力で追加」で入れられます。</div>`;return;}
   if(!races.length){wrap.innerHTML='<div class="empty">この条件のレースはありません。</div>';return;}
   const pos=[wrap.scrollLeft,wrap.scrollTop],bk=UI.swimmer+'|'+UI.event,C=races.map(prep),multi=UI.swimmer===ALLSWIM,cmp=races.length>1,nar=NARROW.matches,sh=t=>nar&&SHORT[t]||t;
-  const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),span=cmp&&!nar?2:1,n=races.length,bc=i=>cmp&&i===bi?'base':'';
+  const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),n=races.length,bc=i=>cmp&&i===bi?'base':'';
   const {basic,sec,start,more}=buildRows(C);
-  const line=(q,cls='')=>{if(q.g)return`<tr class="grp"><td class="item">${esc(q.g)}</td>${C.map((_,i)=>`<td colspan="${span}" class="${bc(i)}"></td>`).join('')}</tr>`;
+  const line=(q,cls='')=>{if(q.g)return`<tr class="grp"><td class="item">${esc(q.g)}</td>${C.map((_,i)=>`<td class="${bc(i)}"></td>`).join('')}</tr>`;
     const X=C.map(c=>q.f(c));if(!X.some(Boolean))return'';   // どのレースにも値がない行は出さない
-    return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(sh(q.name))} <span class="unit">${esc(sh(q.unit))}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?esc(x.txt):(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
+    return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(sh(q.name))} <span class="unit">${esc(sh(q.unit))}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?'<span class="tx">'+esc(x.txt)+'</span>':(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
         +(x.old?'<span class="old">旧定義</span>':'')+(q.note&&x.note===q.note?`<span class="old">${q.note}</span>`:'')+(UI.pm&&x.sd!=null?`<span class="pm">±${esc(x.sdt)}</span>`:'');
-      const df=cmp&&i!==bi?diffCell(q,x,X[bi]):'',tip=q.seg&&x&&q.seg(C[i])?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp&&!nar?'v':''} ${bc(i)}"${tip}>${v}${nar&&cmp&&i!==bi?`<span class="dv">${df}</span>`:''}</td>`+(cmp&&!nar?`<td class="df ${bc(i)}">${df}</td>`:'');}).join('')+'</tr>';};
+      const df=cmp&&i!==bi?diffCell(q,x,X[bi]):'',tip=q.seg&&x&&q.seg(C[i])?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${bc(i)}"${tip}>${v}${cmp&&i!==bi?`<span class="dv">${df}</span>`:''}</td>`;}).join('')+'</tr>';};
   // 見出しだけで中身のない組は出さない
   const lines=Q=>{let h='',g='';Q.forEach(q=>{if(q.g){g=line(q);return;}const t=line(q);if(t){h+=g+t;g='';}});return h;};
-  const big=(t,x='')=>`<tr class="big"><td class="item">${t}</td><td colspan="${n*span}">${x}</td></tr>`;
-  const det=k=>{const h=more[k].map(q=>line(q,'det')).join('');return h?`<tr class="dt"><td class="item"><button data-det="${k}" aria-expanded="${!!UI.open[k]}">${UI.open[k]?'▼':'▶'} 詳細</button></td><td colspan="${n*span}"></td></tr>`+(UI.open[k]?h:''):'';};
-  const W=nar?colW(n):0;let h=(nar?`<table class="nar" style="width:${NAME_W+W*n}px"><colgroup><col class="ci">${`<col style="width:${W}px">`.repeat(n)}</colgroup>`:'<table>')+`<thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="${r.manual?'手入力':`RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}`}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}${r.manual?'<span class="tag">手入力</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
+  const big=(t,x='')=>`<tr class="big"><td class="item">${t}</td><td colspan="${n}">${x}</td></tr>`;
+  const det=k=>{const h=more[k].map(q=>line(q,'det')).join('');return h?`<tr class="dt"><td class="item"><button data-det="${k}" aria-expanded="${!!UI.open[k]}">${UI.open[k]?'▼':'▶'} 詳細</button></td><td colspan="${n}"></td></tr>`+(UI.open[k]?h:''):'';};
+  const W=nar?colW(n):0;let h=(nar?`<table class="nar" style="width:${NAME_W+W*n}px"><colgroup><col class="ci">${`<col style="width:${W}px">`.repeat(n)}</colgroup>`:'<table class="wide">')+`<thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th class="${bc(i)}"><div class="colhead" title="${r.manual?'手入力':`RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}`}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}${r.manual?'<span class="tag">手入力</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
     +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?(nar?'':`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button>`)+`<button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+(r.manual&&!DEL?`<button data-edit="${esc(r.id)}">編集</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
   h+=big('基本情報')+lines(basic);
   h+=big('区間分析',`<span class="seg"><span class="lbl">表示</span>${[['pass','通過'],['seg','5m区間'],['spd','泳速']].map(([k,t])=>`<button data-view="${k}" class="${UI.view===k?'on':''}" aria-pressed="${UI.view===k}">${t}</button>`).join('')}</span>`)+lines(sec)+det('sec');
