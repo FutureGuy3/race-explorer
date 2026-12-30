@@ -154,7 +154,7 @@ table.nar tr.dt button{padding:5px 0}
 <body>
 
 <div class="top">
-  <h1>RACE EXPLORER<small id="ver">v3e</small></h1>
+  <h1>RACE EXPLORER<small id="ver">v3f</small></h1>
   <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
 </div>
 
@@ -212,7 +212,7 @@ table.nar tr.dt button{padding:5px 0}
 <script>
 (function(){
 'use strict';
-const VERSION='v3e';
+const VERSION='v3f';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 
@@ -345,6 +345,8 @@ const row_=(name,unit,f,dir=0,tol=0,o={})=>({name,unit,f,dir,tol,...o});
 const from=(t,item,name,unit,dir=0,tol=0,o={})=>row_(name||item,unit,c=>c.get(t,item),dir,tol,{src:t+'\u0001'+item,...o});
 const passRow=(d,name,o={})=>row_(name,'s',c=>c.P[d]||null,-1,.1,o);
 const KEYR={key:true};
+// 1かき目のエントリーの時刻。浮き上がった位置の目安になるが、早いほど良いとは限らないので、良し悪しの色は付けない
+const entry1=()=>from(T0,'1ストローク目エントリー','1stエントリー','s');
 // 公式RTがないレースで、RA が目視の足離れから出した参考値。両方にコマの間隔の誤差(約30fpsで±0.03秒)があるので、0.05秒以内の差は誤差とみなす
 const refRT=()=>from(T0,'参考RT(足離れの目視)','RT(足離れの目視)','s',-1,.05,{any:1,note:'参考'});
 // RA は離台時の腰の位置を「X / 高さ」の1行で保存する。高さは「飛び出し」、X は「詳細」に分けて出す
@@ -352,7 +354,7 @@ const HX=T1+'\u0001離台時の腰の位置 X / 高さ';
 const hipPos=(i,name,o={})=>row_(name,'m',c=>{const x=c.m.get(HX);return x?parse({value:String(x.value).split(' / ')[i]}):null;},0,0,o);
 function buildRows(C){const {D,L}=C[0],walls=[];for(let w=L;w<D;w+=L)walls.push(w);
   const A=(t,i,n,u,dir,tol,o)=>from(t,i,n,u,dir,tol,o);
-  const basic=[{g:'全体'},row_('タイム','s',c=>c.P[D]||null,-1,0,KEYR),A(T0,'公式RT','','s',-1),refRT(),passRow(15,'15m 通過',KEYR),...walls.map(w=>passRow(w,`折り返し ${w}m`,{note:'参考'})),
+  const basic=[{g:'全体'},row_('タイム','s',c=>c.P[D]||null,-1,0,KEYR),A(T0,'公式RT','','s',-1),refRT(),entry1(),passRow(15,'15m 通過',KEYR),...walls.map(w=>passRow(w,`折り返し ${w}m`,{note:'参考'})),
     A(T0,'ストローク数','','回'),A(T0,'呼吸数','','回'),A(T0,'テンポ(全体)','','s/ストローク'),A(T0,'クリーン区間 平均泳速','','m/s',1,.03,{any:1}),A(T0,'ストローク区間 平均泳速','','m/s',1,.02,{any:1})];
   walls.forEach(w=>{const tr=(i,n,dir,tol,pts,o={})=>row_(n||i,'s',c=>{const p=c.get(TT,`${i} / ${w}m`);return p&&{...p,e:pts.some(c.est),old:o.loss&&c.old};},dir,tol,{src:TT+'\u0001'+`${i} / ${w}m`,...o});
     basic.push({g:`ターン ${w}m`},tr('ターンタイム(In5+Out10)','',-1,.1,[w-5,w+10]),tr('ターン損失(+ 遅い / − 速い)','',-1,.15,[w-10,w-5,w+10],{loss:1,key:true,any:1}),tr('基準タイム(直前の泳速で15m)','',0,.3,[w-10,w-5]),
@@ -371,7 +373,7 @@ function buildRows(C){const {D,L}=C[0],walls=[];for(let w=L;w<D;w+=L)walls.push(
   const start=[{g:'飛び出し'},A(T0,'公式RT','','s',-1),refRT(),A(T1,'水平速度(全点に直線を当てはめ)','水平速度','m/s',1,0,KEYR),A(T1,'飛び出し角度(水平から、上向き +)','飛び出し角度(上向き +)','°'),A(T1,'離台時の速さ(合成)','離台時の速さ','m/s',1),hipPos(1,'離台時の高さ',{mk:HX}),
     {g:'入水'},A(T2,'指先 着水距離','','m'),A(T2,'頭頂 着水距離','','m'),A(T1,'腰の着水位置 X(計算)','腰の着水距離(計算)','m'),A(T2,'つま先 着水距離','','m'),A(T2,'入水孔直径(指先〜つま先の着水位置)','入水孔直径','m'),A(T1,'入水角度(水平から下向き)','入水角度(下向き)','°'),A(T1,'着水時の速さ(合成)','着水時の速さ','m/s'),
     A(T2,'指先着水時の姿勢角(指先−重心)','姿勢角(指先着水時)','°'),A(T2,'指先着水時の迎角','迎角(指先着水時)','°'),A(T2,'頭頂着水時の姿勢角(頭頂−重心)','姿勢角(頭頂着水時)','°'),A(T2,'頭頂着水時の迎角','迎角(頭頂着水時)','°'),
-    {g:'水中から15mまで'},A(T0,'浮き上がり','浮き上がりの時刻','s'),A(T0,'1ストローク目エントリー','','s'),passRow(15,'15m 通過',KEYR)];
+    {g:'水中から15mまで'},A(T0,'浮き上がり','浮き上がりの時刻','s'),entry1(),passRow(15,'15m 通過',KEYR)];
   /* 詳細: 上の表に使わなかった行をすべて入れる(RA の項目が増えても抜け落ちない) */
   const used=new Set([...basic,...sec,...start].flatMap(q=>[q.src,q.mk!==HX&&q.mk]).filter(Boolean)),more={sec:[],start:[]},seen=new Map();
   const skip=x=>/^(プール|種目|タイム|15m 通過|折り返し \d+m)$/.test(x.item)||/ \/ (点の数|種類|使ったエントリー|カメラ間差|区分|注意)$/.test(x.item)||(x.table===TP&&/ \/ 時刻$/.test(x.item))||x.table===T5||(x.table===TS&&/ \/ DPS$/.test(x.item))||/^基準泳速/.test(x.item);
@@ -387,7 +389,7 @@ function diffNum(q,x,b){const d=Math.max(x.d,b.d),raw=+(x.v-b.v).toFixed(d),gap=
 /* スマホ用の表。列幅は、4レース以上なら次の列が少し見えるように決める(横に続きがあると分かるように) */
 const NARROW=matchMedia('(max-width:700px),(max-height:480px)'),NAME_W=92;
 const SHORT={'クリーン区間 平均泳速':'クリーン泳速','ストローク区間 平均泳速':'ストローク区間泳速','ターンタイム(In5+Out10)':'ターンタイム','ターン損失(+ 遅い / − 速い)':'ターン損失(+遅い)','基準タイム(直前の泳速で15m)':'基準タイム',
-  '飛び出し角度(上向き +)':'飛び出し角度','入水角度(下向き)':'入水角度','腰の着水距離(計算)':'腰 着水距離(計算)','姿勢角(指先着水時)':'姿勢角(指先)','迎角(指先着水時)':'迎角(指先)','姿勢角(頭頂着水時)':'姿勢角(頭頂)','迎角(頭頂着水時)':'迎角(頭頂)','1ストローク目エントリー':'1かき目エントリー','s/ストローク':'s'};
+  '飛び出し角度(上向き +)':'飛び出し角度','入水角度(下向き)':'入水角度','腰の着水距離(計算)':'腰 着水距離(計算)','姿勢角(指先着水時)':'姿勢角(指先)','迎角(指先着水時)':'迎角(指先)','姿勢角(頭頂着水時)':'姿勢角(頭頂)','迎角(頭頂着水時)':'迎角(頭頂)','s/ストローク':'s'};
 const colW=n=>{const w=$('tableWrap').parentElement.clientWidth-parseFloat(getComputedStyle(document.body).paddingLeft)-parseFloat(getComputedStyle(document.body).paddingRight)-2-NAME_W,cap=Math.max(1,Math.floor(w/84));
   return Math.floor(n<=cap?Math.min(n===1?200:130,w/n):Math.max(76,w/(cap+.25)));};
 function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.length<2;$('delMode').disabled=!races.length;
