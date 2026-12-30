@@ -81,6 +81,8 @@ tr.key td{font-weight:700}
 .srow .h{cursor:grab;touch-action:none;user-select:none;font-size:18px;color:var(--muted);padding:0 4px}
 .srow .b{display:flex;flex-wrap:wrap;gap:2px 12px;min-width:0}
 .srow .b .d{font-family:var(--f-num);font-weight:600}
+.ovsort{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}.ovsort select{font:inherit;font-size:16px;height:36px;max-width:100%;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.srow .sv{margin-left:auto;text-align:right;white-space:nowrap;font-family:var(--f-num);font-weight:600}
 .srow .b .x{color:var(--muted);font-size:12.5px}
 .empty{padding:28px 16px;text-align:center;color:var(--muted)}
 .empty b{color:var(--ink)}
@@ -154,7 +156,7 @@ table.nar tr.dt button{padding:5px 0}
 <body>
 
 <div class="top">
-  <h1>RACE EXPLORER<small id="ver">v3f</small></h1>
+  <h1>RACE EXPLORER<small id="ver">v3g</small></h1>
   <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
 </div>
 
@@ -165,12 +167,13 @@ table.nar tr.dt button{padding:5px 0}
     <span class="grpx"><span class="lbl">泳者</span><span class="grpx" id="swimTabs"></span></span>
     <span class="grpx"><span class="lbl">種目</span><span class="grpx" id="evTabs"></span></span>
   </span>
+  <button id="sortBtn">並べ替え</button>
   <span class="sp"></span>
   <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="showPm"> ±を表示</label>
   <button id="syncBtn" hidden>同期</button>
   <button id="mngBtn" aria-expanded="false" aria-controls="mngBox">データ管理 ▼</button>
   <div class="mng" id="mngBox" hidden>
-    <button id="sortBtn">並べ替え</button><button id="delMode" aria-pressed="false">レースを削除</button>
+    <button id="delMode" aria-pressed="false">レースを削除</button>
     <button id="backupBtn">バックアップを書き出す</button><button id="restoreBtn">バックアップを読み込む</button><button id="wipeBtn">全データを削除</button>
     <span class="hint">RA の保存ファイル(.json)は、このページのどこにドラッグしても取り込めます(RA v12 以降)。</span>
     <div id="syncStatus" hidden></div>
@@ -205,6 +208,7 @@ table.nar tr.dt button{padding:5px 0}
       <span class="row"><button id="ovCancel">キャンセル</button><button class="pri" id="ovDone">完了</button></span>
     </div>
     <p class="hint" id="ovHint"></p>
+    <div class="ovsort" id="ovSort"><label for="ovItem">項目で並べ替え</label><select id="ovItem"></select><span class="row"><button data-dir="1" aria-pressed="false"></button><button data-dir="-1" aria-pressed="false"></button></span></div>
     <div class="slist" id="slist"></div>
   </div>
 </div>
@@ -212,7 +216,7 @@ table.nar tr.dt button{padding:5px 0}
 <script>
 (function(){
 'use strict';
-const VERSION='v3f';
+const VERSION='v3g';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 
@@ -501,35 +505,54 @@ $('delMode').onclick=()=>setDel(!DEL);
 $('mngBtn').onclick=()=>{const x=$('mngBox');x.hidden=!x.hidden;$('mngBtn').textContent='データ管理 '+(x.hidden?'▼':'▲');$('mngBtn').setAttribute('aria-expanded',!x.hidden);if(x.hidden&&DEL)setDel(false);};
 
 /* ---------- 並べ替えパネル(DE と同じ: 左端の ≡ をドラッグ) ---------- */
-const OV={k:'race',dirty:false,lists:null};
+const OV={k:'race',dirty:false,lists:null,items:[],item:null,dir:0};
+/* 並べ替えに使える項目。比較表の行の定義から作るので、表に出ている項目はすべて選べる(「詳細」を除く) */
+function sortItems(){if(!VIEW.length)return[];const C=VIEW.map(prep),out=[{g:'レース',name:'日付',date:true,val:new Map(C.map(c=>[c.r.id,c.r.meta.date?{v:c.r.meta.date,t:c.r.meta.date}:null]))}],seen=new Set();
+  const add=(Q,g0)=>{let g=g0;Q.forEach(q=>{if(q.g){g=g0&&!/^Lap/.test(q.g)?g0:q.g;return;}const id=q.src||q.mk||g+q.name;if(seen.has(id))return;
+    // 旧定義のターン損失は計算方法が違うので、値がないものと同じく最後に置く
+    const val=new Map(C.map(c=>{const x=q.f(c);return[c.r.id,x&&x.v!=null?{v:x.v,old:x.old,t:(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)+(x.old?' 旧定義':'')}:null];}));
+    if(![...val.values()].some(Boolean))return;seen.add(id);out.push({g,name:q.name,unit:q.unit,val});});};
+  const view=UI.view;try{let B;for(const [k,t] of [['pass','通過'],['seg','5m区間'],['spd','5m区間の泳速']]){UI.view=k;B=buildRows(C);if(k==='pass')add(B.basic);add(B.sec.slice(0,B.sec.findIndex(q=>q.g)),t);}
+    add(B.sec.slice(B.sec.findIndex(q=>q.g)));add(B.start.filter(q=>q.name!=='15m 通過'),'スタート分析');}finally{UI.view=view;}
+  return out;}
+function ovSort(dir){const it=OV.item;if(!it)return;readList();OV.dir=dir;OV.dirty=true;const val=x=>{const v=it.val.get(x.id);return v&&!v.old?v.v:null;};
+  OV.lists.race=OV.lists.race.map((x,i)=>[x,val(x),i]).sort((a,b)=>a[1]==null||b[1]==null?(a[1]==null)-(b[1]==null)||a[2]-b[2]:(a[1]<b[1]?-1:a[1]>b[1]?1:0)*dir||a[2]-b[2]).map(a=>a[0]);ovShow('race');$('slist').scrollTop=0;}
+function ovSortUI(){const d=OV.item?.date;$('ovSort').hidden=OV.k!=='race'||VIEW.length<2;$('ovSort').querySelectorAll('button').forEach(b=>{const up=b.dataset.dir==='1',on=OV.dir===+b.dataset.dir;b.textContent=up?(d?'昇順(古い順)':'昇順(小さい順)'):(d?'降順(新しい順)':'降順(大きい順)');b.className=on?'on':'';b.setAttribute('aria-pressed',on);b.disabled=!OV.item;});}
 function ovItems(k){const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   if(k==='race')return VIEW.map(r=>({id:r.id,html:`<span class="d">${esc(r.meta.date||'日付なし')}</span><span>${esc(r.meta.meet||'')}</span><span class="x">${esc(swimOf(r))} / ${esc(evName(r.meta.event))}</span><span class="x">${r.meta.finalTime!=null?(+r.meta.finalTime).toFixed(2)+' s':''}</span>`}));
   if(k==='swim')return[...new Set(ALL.map(swimOf))].sort(byList(SET.swimOrder,swimDefault)).map(s=>({id:s,html:`<span>${esc(s)}</span><span class="x">${ALL.filter(r=>swimOf(r)===s).length}件</span>`}));
   return[...new Set(ALL.map(r=>r.meta.event||'?'))].sort(byList(SET.evOrder,cmpEv)).map(e=>({id:e,html:`<span>${esc(evName(e))}</span><span class="x">${ALL.filter(r=>(r.meta.event||'?')===e).length}件</span>`}));}
-function ovShow(k){OV.k=k;document.querySelectorAll('#ovTabs button').forEach(b=>b.className=b.dataset.k===k?'on':'');
-  $('ovHint').textContent=k==='race'?`いま表示中のタブ(${UI.swimmer==='__all__'?'全員':UI.swimmer} / ${evName(UI.event)})のレースを、表の左から右の順に並べます。左端の ≡ をドラッグしてください。`:
+function ovShow(k){OV.k=k;ovSortUI();document.querySelectorAll('#ovTabs button').forEach(b=>b.className=b.dataset.k===k?'on':'');
+  $('ovHint').textContent=k==='race'?`いま表示中のタブ(${UI.swimmer==='__all__'?'全員':UI.swimmer} / ${evName(UI.event)})のレースの並びです。上が表の左になります。左端の ≡ をドラッグするか、項目を選んで並べ替え、「完了」で保存します。`:
     k==='swim'?'泳者タブの並び順です。左端の ≡ をドラッグしてください(「全員」は常に先頭)。':'種目タブの並び順です(全泳者で共通)。左端の ≡ をドラッグしてください。';
   const box=$('slist');box.innerHTML='';const its=OV.lists[k];
   if(!its.length){box.innerHTML='<p class="hint">並べ替える項目がありません。</p>';return;}
-  its.forEach(it=>{const d=document.createElement('div');d.className='srow';d.dataset.id=it.id;d.innerHTML=`<span class="h" aria-label="ドラッグして移動">≡</span><span class="b">${it.html}</span>`;box.appendChild(d);});}
+  its.forEach(it=>{const d=document.createElement('div');d.className='srow';d.dataset.id=it.id;d.innerHTML=`<span class="h" aria-label="ドラッグして移動">≡</span><span class="b">${it.html}</span>${k==='race'&&OV.item&&!OV.item.date?`<span class="sv">${OV.item.val.get(it.id)?.t??'—'}</span>`:''}`;box.appendChild(d);});}
 function readList(){OV.lists[OV.k]=[...$('slist').querySelectorAll('.srow')].map(d=>OV.lists[OV.k].find(it=>it.id===d.dataset.id));}
-$('sortBtn').onclick=()=>{OV.lists={race:ovItems('race'),swim:ovItems('swim'),ev:ovItems('ev')};OV.dirty=false;$('ov').hidden=false;ovShow('race');};
+$('sortBtn').onclick=()=>{OV.lists={race:ovItems('race'),swim:ovItems('swim'),ev:ovItems('ev')};OV.dirty=false;OV.items=sortItems();OV.item=null;OV.dir=0;
+  let h='<option value="">項目を選ぶ</option>',g=null;OV.items.forEach((x,i)=>{if(x.g!==g){h+=(g?'</optgroup>':'')+`<optgroup label="${esc(x.g)}">`;g=x.g;}h+=`<option value="${i}">${esc(x.name)}${x.unit?` (${esc(x.unit)})`:''}</option>`;});$('ovItem').innerHTML=h+(g?'</optgroup>':'');
+  $('ov').hidden=false;ovShow('race');};
+$('ovItem').onchange=e=>{OV.item=OV.items[e.target.value]||null;if(OV.item)ovSort(OV.dir||1);else{readList();OV.dir=0;ovShow('race');}};
+$('ovSort').querySelectorAll('button').forEach(b=>b.onclick=()=>ovSort(+b.dataset.dir));
 document.querySelectorAll('#ovTabs button').forEach(b=>b.onclick=()=>{readList();ovShow(b.dataset.k);});
 let drag=null;
 $('slist').addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(!h)return;e.preventDefault();const row=h.parentElement;row.classList.add('drag');h.setPointerCapture(e.pointerId);drag={row,h,y:e.clientY};});
 $('slist').addEventListener('pointermove',e=>{if(!drag)return;const box=$('slist');const rows=[...box.querySelectorAll('.srow')];
   for(const r of rows){if(r===drag.row)continue;const b=r.getBoundingClientRect();if(e.clientY<b.top||e.clientY>b.bottom)continue;
     const before=drag.row.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_PRECEDING;
-    if(before&&e.clientY<b.top+b.height/2){box.insertBefore(drag.row,r);OV.dirty=true;}
-    else if(!before&&e.clientY>b.top+b.height/2){box.insertBefore(drag.row,r.nextElementSibling);OV.dirty=true;}
+    if(before&&e.clientY<b.top+b.height/2){box.insertBefore(drag.row,r);OV.dirty=drag.moved=true;}
+    else if(!before&&e.clientY>b.top+b.height/2){box.insertBefore(drag.row,r.nextElementSibling);OV.dirty=drag.moved=true;}
     break;}
   const b=box.getBoundingClientRect();if(e.clientY<b.top+30)box.scrollTop-=10;else if(e.clientY>b.bottom-30)box.scrollTop+=10;});
-const endDrag=()=>{if(drag){drag.row.classList.remove('drag');drag=null;}};
+const endDrag=()=>{if(drag){if(drag.moved&&OV.k==='race'&&OV.dir){OV.dir=0;ovSortUI();}drag.row.classList.remove('drag');drag=null;}};
 $('slist').addEventListener('pointerup',endDrag);$('slist').addEventListener('pointercancel',endDrag);
 function closeOv(){$('ov').hidden=true;const c=$('ovCancel');delete c.dataset.c;c.textContent='キャンセル';c.classList.remove('armed');}
 $('ovCancel').onclick=()=>{const c=$('ovCancel');if(!OV.dirty||c.dataset.c){closeOv();return;}c.dataset.c=1;c.textContent='変更を破棄して閉じる';c.classList.add('armed');};
 $('ovDone').onclick=async()=>{readList();
   const L=OV.lists;const orders=VIEW.map(r=>r.order).sort((a,b)=>a-b);
+  orders.forEach((x,i)=>{if(i&&x<=orders[i-1])orders[i]=orders[i-1]+1;});   // 同じ番号があると並びが決まらない
+  // 基準を選んでいないときは左端が基準。並べ替えで基準が変わらないように、いまの基準を残す(◀ ▶ と同じ)
+  const bk=UI.swimmer+'|'+UI.event;if(VIEW.length&&!VIEW.some(r=>r.id===UI.base[bk])&&L.race[0].id!==VIEW[0].id){UI.base[bk]=VIEW[0].id;saveUI();}
   for(let i=0;i<L.race.length;i++){const r=ALL.find(x=>x.id===L.race[i].id);if(r&&r.order!==orders[i]){r.order=orders[i];await putRec(r);}}
   SET.swimOrder=L.swim.map(x=>x.id);SET.evOrder=L.ev.map(x=>x.id);SET.id='__settings__';await putRec(SET);
   closeOv();await reload();msg('並べ替えを保存しました');};
