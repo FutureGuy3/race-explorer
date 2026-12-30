@@ -154,6 +154,20 @@ async function sync(page) {
       await sync(a); await b.setInputFiles('#restoreFile', await d.path()); await b.waitForFunction(() => /2件を読み込みました/.test(document.getElementById('msg').textContent));
       await sync(b); assert.equal((await all(b)).length, 2);
     });
+    test('手入力:通過だけで計算され、編集も、もう1台に届く', async (a, b, drive) => {
+      const fill = (p, sel, v) => p.locator(`#mfBody ${sel}`).fill(v);
+      await a.locator('#manualBtn').click(); await a.locator('#mfSave').click(); assert.match(await a.locator('#mfErr').innerText(), /1つ以上/);
+      await fill(a, '[data-f=swimmer]', '選手1'); await fill(a, '[data-f=date]', '2020-05-01'); await fill(a, '[data-f=time]', '30.40');
+      for (const [d, t] of [[15, '7.84'], [20, '10.94'], [25, '14.71'], [35, '20.35'], [45, '26.79']]) await fill(a, `[data-p="${d}"]`, t);
+      await fill(a, '[data-p="40"]', 'abc'); await a.locator('#mfSave').click(); assert.match(await a.locator('#mfErr').innerText(), /読めません/);
+      await fill(a, '[data-p="40"]', '１９．０'); await a.locator('#mfSave').click(); assert.match(await a.locator('#mfErr').innerText(), /早い時刻/);
+      await fill(a, '[data-p="40"]', ''); await a.locator('#mfSave').click(); await a.locator('#mf').waitFor({ state: 'hidden' });
+      const row = (p, item) => all(p).then((l) => l[0].rows.find((r) => r.item === item)?.value);
+      assert.equal(await row(a, 'ターン損失(+ 遅い / − 速い) / 25m'), '+0.11'); assert.equal(await row(a, '40m / 時刻'), undefined);
+      await sync(a); await sync(b); assert.deepEqual(await all(b), await all(a));
+      await b.locator('button[data-edit]').click(); await fill(b, '[data-p="15"]', '7.94'); await b.locator('#mfSave').click(); await b.locator('#mf').waitFor({ state: 'hidden' });
+      await sync(b); await sync(a); assert.match(await a.locator('#tableWrap').innerText(), /7\.94/); assert.equal((await all(a))[0].manual.pass[15], '7.94'); assert.equal(live(drive, 'record').length, 1);
+    });
     if (process.argv[2]) test('比較表は元の v3c と同じ', async (a, b) => {
       await b.goto(`${new URL(server.url).origin}/original`);
       const files = [race(1), race(2, { calib: 'rope' }), race(3, { event: '100Fr' })];

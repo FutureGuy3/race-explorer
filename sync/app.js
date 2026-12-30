@@ -21,7 +21,7 @@ function stateStore(mode, act) {
 const sync = createSync({
   appId: 'race-explorer',
   appName: 'RACE EXPLORER',
-  fields: ['order', 'calib'], // あとから変わる項目。ほかは最初の1回だけ送る
+  fields: ['order', 'calib', 'manual'], // あとから変わる項目(manual = 手入力の中身)。ほかは最初の1回だけ送る
   orderField: 'order',
   ids: async () => { await store.opened; return (await store.all()).map((r) => r.id); },
   get: (id) => store.get(id),

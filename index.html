@@ -106,6 +106,18 @@ tr.dt button{border:0;background:none;color:var(--muted);padding:2px 0}
 .legend{margin-top:10px}.legend summary{cursor:pointer;color:var(--muted);font-size:13px}.legend p{margin:4px 0}
 .bar .grpx{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 body.over::after{content:"ここに放すと取り込みます";position:fixed;inset:8px;z-index:60;border:3px dashed var(--accent);border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,transparent);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--accent);pointer-events:none}
+.mfbody{overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px}
+.mfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px 10px;align-items:end}
+.mfg label{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.35;min-width:0;flex:1}
+.mfg input,.mfg select{font:inherit;font-size:16px;width:100%;min-width:0;height:36px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.mfg input[inputmode]{font-family:var(--f-num)}
+.mfg input::placeholder{color:var(--muted);opacity:.75}
+.mfg select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mfg [aria-invalid]{border-color:var(--rope)}
+.mfp{display:flex;gap:4px;align-items:end;min-width:0}.mfp select{flex:none;width:66px;padding:4px 2px;font-size:13px}
+.mfbody details{border-top:1px solid var(--line);padding-top:6px}.mfbody summary{cursor:pointer;font-weight:700;color:var(--accent);padding:4px 0}
+.mfbody details .hint{margin-bottom:8px}.mfh{margin:10px 0 4px;font-size:12px;font-weight:700;color:var(--muted)}
+.mferr{margin:0;color:var(--rope);font-size:13px;font-weight:700}.mferr:empty{display:none}
 /* スマホ(DE と同じ考え方): 項目名を狭くして折り返し、差は値の下に置く。JS の NARROW と同じ条件にする */
 @media (max-width:700px),(max-height:480px){
   body{padding-left:max(6px,env(safe-area-inset-left,0px));padding-right:max(6px,env(safe-area-inset-right,0px));padding-top:8px}
@@ -129,7 +141,9 @@ table.nar .pm{display:block;margin-left:0}
 table.nar .colhead{min-width:0;align-items:stretch;gap:1px;line-height:1.35}
 table.nar .colhead .d{font-size:11.5px;white-space:nowrap}
 table.nar .colhead .m{font-size:11px;max-width:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-table.nar .colhead .ops button{flex:1;padding:5px 2px;font-size:11px;white-space:nowrap}
+table.nar .colhead .tag{align-self:flex-end}
+table.nar .colhead .ops{flex-wrap:wrap}
+table.nar .colhead .ops button{flex:1 0 auto;padding:5px 2px;font-size:11px;white-space:nowrap}
 table.nar tr.big td{padding:6px 5px}
 table.nar tr.big td.item{font-size:12.5px;white-space:normal}
 table.nar tr.big .seg{position:sticky;left:98px;width:fit-content}
@@ -140,12 +154,13 @@ table.nar tr.dt button{padding:5px 0}
 <body>
 
 <div class="top">
-  <h1>RACE EXPLORER<small id="ver">v3d</small></h1>
+  <h1>RACE EXPLORER<small id="ver">v3e</small></h1>
   <p>RACE ANALYZER で保存した分析データを蓄積し、同じ種目のレースを横に並べて比較します。</p>
 </div>
 
 <div class="bar">
   <button class="pri" id="importBtn">RA の分析データを取り込む</button>
+  <button id="manualBtn">手入力で追加</button>
   <span id="filters" style="display:contents">
     <span class="grpx"><span class="lbl">泳者</span><span class="grpx" id="swimTabs"></span></span>
     <span class="grpx"><span class="lbl">種目</span><span class="grpx" id="evTabs"></span></span>
@@ -170,8 +185,18 @@ table.nar tr.dt button{padding:5px 0}
 <p class="hint"><b>差</b> = そのレース − 基準のレース。<span class="good">緑</span>は基準より良い、<span class="bad">赤</span>は悪い、<span class="neu">黒</span>は良し悪しを決められない項目です。</p>
 <p class="hint"><span class="dim">薄い字</span>は誤差の範囲とみなした差です。通過、5m区間、泳速、ターンタイムは、どちらかが推定でタイム差が 0.1 秒以内のとき(両方とも目視か公式なら、小さな差にも色が付きます)。ターン損失は 0.15 秒以内、クリーン泳速は 0.03 m/s 以内、ストローク区間泳速と DPS は 0.02 以内のとき(いずれも仮の基準)。± のある項目は、2つの ± を合わせた幅に入るとき。</p>
 <p class="hint"><b>約</b> = 推定を含む値。<b>参考</b> = 公式スプリットがなく、映像で見た壁の時刻。<b>旧定義</b> = RA v13b 以前の計算で保存したターン損失。計算方法が違うので差を出しません。</p>
-<p class="hint"><b>ロープ校正</b> = 距離をロープ4点で決めたデータ。15m や 35m の通過が 0.2〜0.4 秒ずれることがあるので、ポールやタイルの5mラインで校正したレースとの差は、泳ぎの差とは限りません。RA で「タイルの5mライン + レーンの4隅」に直して保存し直すと比べられます。</p></details>
+<p class="hint"><b>ロープ校正</b> = 距離をロープ4点で決めたデータ。15m や 35m の通過が 0.2〜0.4 秒ずれることがあるので、ポールやタイルの5mラインで校正したレースとの差は、泳ぎの差とは限りません。RA で「タイルの5mライン + レーンの4隅」に直して保存し直すと比べられます。</p>
+<p class="hint"><b>手入力</b> = このアプリで数値を入れたレース。5m区間や泳速、ターンは、入れた通過から RA と同じ決まりで計算しています(値を入れた項目は、その値を使います)。測り方が RA と違うことがあるので、差は目安です。</p></details>
 
+<div class="ov" id="mf" hidden>
+  <div class="ovbox" role="dialog" aria-modal="true" aria-labelledby="mfTitle">
+    <div class="ovhead"><strong id="mfTitle"></strong><span class="row"><button id="mfCancel">キャンセル</button><button class="pri" id="mfSave">保存</button></span></div>
+    <p class="hint">分かる項目だけで構いません。空の欄は、表では「—」になります。</p>
+    <p class="mferr" id="mfErr" role="alert"></p>
+    <div class="mfbody" id="mfBody"></div>
+    <datalist id="mfSwims"></datalist><datalist id="mfMeets"></datalist>
+  </div>
+</div>
 <div class="ov" id="ov" hidden>
   <div class="ovbox" role="dialog" aria-label="並べ替え">
     <div class="ovhead">
@@ -187,7 +212,7 @@ table.nar tr.dt button{padding:5px 0}
 <script>
 (function(){
 'use strict';
-const VERSION='v3d';
+const VERSION='v3e';
 const $=id=>document.getElementById(id);
 $('ver').textContent=VERSION;
 
@@ -313,8 +338,8 @@ function prep(r){const m=new Map(),rows=normRows(r);rows.forEach(x=>m.set(x.tabl
   rows.forEach(x=>{let q;if(x.table===T5&&(q=/^(\d+)→(\d+)m \/ 時間$/.exec(x.item))){const n=x.item.replace(/ \/ .*/,''),p=parse(x);if(p)S5[+q[2]]={t:{...p,e:(m.get(T5+'\u0001'+n+' / 区分')||{}).value==='推定'},v:get(T5,n+' / 泳速')};}
     if(x.table===TS&&(q=/^(\d+)→(\d+)m \/ 種類$/.exec(x.item))&&x.value==='クリーン'){const n=`${q[1]}→${q[2]}m`,t=get(TS,n+' / 時間');if(t)clean.push({a:+q[1],b:+q[2],t,v:get(TS,n+' / 泳速'),dps:get(TS,n+' / DPS')});}});
   // v12a までは 5m区間 の表がない。5m のクリーン区間だけ流用する
-  clean.forEach(c=>{if(c.b-c.a===5&&!S5[c.b])S5[c.b]={t:{...c.t,e:!!(P[c.a]?.e||P[c.b]?.e)},v:c.v};});
-  return{r,m,get,P,S5,clean,D,L:+r.meta.pool,est:d=>!!P[d]?.e,old:rows.some(x=>x.table===TT)&&!rows.some(x=>x.table===TT&&x.item.startsWith('基準タイム'))};}
+  if(!r.manual)clean.forEach(c=>{if(c.b-c.a===5&&!S5[c.b])S5[c.b]={t:{...c.t,e:!!(P[c.a]?.e||P[c.b]?.e)},v:c.v};});
+  return{r,m,get,P,S5,clean,D,L:+r.meta.pool,est:d=>!!P[d]?.e,old:!r.manual&&rows.some(x=>x.table===TT)&&!rows.some(x=>x.table===TT&&x.item.startsWith('基準タイム'))};}
 /* 行の定義: 名前, 単位, 値, 良い向き(-1 小さいほど良い / 1 大きいほど良い / 0 決めない), 誤差とみなす幅。any = 推定でなくても幅を使う */
 const row_=(name,unit,f,dir=0,tol=0,o={})=>({name,unit,f,dir,tol,...o});
 const from=(t,item,name,unit,dir=0,tol=0,o={})=>row_(name||item,unit,c=>c.get(t,item),dir,tol,{src:t+'\u0001'+item,...o});
@@ -338,16 +363,17 @@ function buildRows(C){const {D,L}=C[0],walls=[];for(let w=L;w<D;w+=L)walls.push(
     else if(UI.view==='seg')sec.push(row_(n,'s',c=>c.S5[d]?.t||null,-1,.1));
     else sec.push(row_(n,'m/s',c=>{const q=c.S5[d];return q&&q.v?{...q.v,e:q.t.e,gap:q.t.v}:null;},1,.1));}
   for(let k=1;k<=D/L;k++){const n=i=>TS+'\u0001'+`Lap${k} / ${i}`,own=c=>c.clean.filter(g=>Math.floor(g.a/L)+1===k);
-    const vk=c=>{const a=own(c);if(a.length<2)return a[0]?.v||null;const t=a.reduce((s,g)=>s+g.t.v,0);return{v:+(a.reduce((s,g)=>s+g.b-g.a,0)/t).toFixed(2),d:2};};
-    const dps=c=>{const a=own(c);if(a.length<2)return a[0]?.dps||null;const v=vk(c),t=c.get(TS,`Lap${k} / テンポ`);return v&&t?{v:+(v.v*t.v).toFixed(2),d:2}:null;};
-    sec.push({g:'Lap'+k},A(TS,`Lap${k} / ストローク数`,'ストローク数','回'),A(TS,`Lap${k} / 呼吸`,'呼吸','回'),A(TS,`Lap${k} / テンポ`,'テンポ','s'),row_('クリーン泳速','m/s',vk,1,.03,{any:1,seg:c=>own(c).map(g=>`${g.a}→${g.b}m`).join('、')}),
-      A(TS,`Lap${k} / ストローク区間泳速`,'ストローク区間泳速','m/s',1,.02,{any:1}),row_('DPS','m',dps,1,.02,{any:1}));}
-  const start=[{g:'飛び出し'},A(T0,'公式RT','','s',-1),refRT(),A(T1,'水平速度(全点に直線を当てはめ)','水平速度','m/s',1,0,KEYR),A(T1,'飛び出し角度(水平から、上向き +)','飛び出し角度(上向き +)','°'),A(T1,'離台時の速さ(合成)','離台時の速さ','m/s',1),hipPos(1,'離台時の高さ'),
+    const mk=i=>TS+`\u0001Lap${k} / ${i}`,mv=(c,i)=>c.r.manual&&c.get(TS,`Lap${k} / ${i}`);
+    const vk=c=>{const z=mv(c,'クリーン泳速');if(z)return z;const a=own(c);if(a.length<2)return a[0]?.v||null;const t=a.reduce((s,g)=>s+g.t.v,0);return{v:+(a.reduce((s,g)=>s+g.b-g.a,0)/t).toFixed(2),d:2};};
+    const dps=c=>{const z=mv(c,'DPS');if(z)return z;const a=own(c);if(a.length<2)return a[0]?.dps||null;const v=vk(c),t=c.get(TS,`Lap${k} / テンポ`);return v&&t?{v:+(v.v*t.v).toFixed(2),d:2}:null;};
+    sec.push({g:'Lap'+k},A(TS,`Lap${k} / ストローク数`,'ストローク数','回'),A(TS,`Lap${k} / 呼吸`,'呼吸','回'),A(TS,`Lap${k} / テンポ`,'テンポ','s'),row_('クリーン泳速','m/s',vk,1,.03,{any:1,mk:mk('クリーン泳速'),seg:c=>own(c).map(g=>`${g.a}→${g.b}m`).join('、')}),
+      A(TS,`Lap${k} / ストローク区間泳速`,'ストローク区間泳速','m/s',1,.02,{any:1}),row_('DPS','m',dps,1,.02,{any:1,mk:mk('DPS')}));}
+  const start=[{g:'飛び出し'},A(T0,'公式RT','','s',-1),refRT(),A(T1,'水平速度(全点に直線を当てはめ)','水平速度','m/s',1,0,KEYR),A(T1,'飛び出し角度(水平から、上向き +)','飛び出し角度(上向き +)','°'),A(T1,'離台時の速さ(合成)','離台時の速さ','m/s',1),hipPos(1,'離台時の高さ',{mk:HX}),
     {g:'入水'},A(T2,'指先 着水距離','','m'),A(T2,'頭頂 着水距離','','m'),A(T1,'腰の着水位置 X(計算)','腰の着水距離(計算)','m'),A(T2,'つま先 着水距離','','m'),A(T2,'入水孔直径(指先〜つま先の着水位置)','入水孔直径','m'),A(T1,'入水角度(水平から下向き)','入水角度(下向き)','°'),A(T1,'着水時の速さ(合成)','着水時の速さ','m/s'),
     A(T2,'指先着水時の姿勢角(指先−重心)','姿勢角(指先着水時)','°'),A(T2,'指先着水時の迎角','迎角(指先着水時)','°'),A(T2,'頭頂着水時の姿勢角(頭頂−重心)','姿勢角(頭頂着水時)','°'),A(T2,'頭頂着水時の迎角','迎角(頭頂着水時)','°'),
     {g:'水中から15mまで'},A(T0,'浮き上がり','浮き上がりの時刻','s'),A(T0,'1ストローク目エントリー','','s'),passRow(15,'15m 通過',KEYR)];
   /* 詳細: 上の表に使わなかった行をすべて入れる(RA の項目が増えても抜け落ちない) */
-  const used=new Set([...basic,...sec,...start].map(q=>q.src).filter(Boolean)),more={sec:[],start:[]},seen=new Map();
+  const used=new Set([...basic,...sec,...start].flatMap(q=>[q.src,q.mk!==HX&&q.mk]).filter(Boolean)),more={sec:[],start:[]},seen=new Map();
   const skip=x=>/^(プール|種目|タイム|15m 通過|折り返し \d+m)$/.test(x.item)||/ \/ (点の数|種類|使ったエントリー|カメラ間差|区分|注意)$/.test(x.item)||(x.table===TP&&/ \/ 時刻$/.test(x.item))||x.table===T5||(x.table===TS&&/ \/ DPS$/.test(x.item))||/^基準泳速/.test(x.item);
   const RANK=[T0,TP,TS,TT,T1,T2,T3,T4];
   C.forEach(c=>{let prev=null;normRows(c.r).forEach(x=>{const k=x.table+'\u0001'+x.item;if(used.has(k)||skip(x))return;if(!seen.has(k)){const L_=more[[T1,T2,T3,T4].includes(x.table)?'start':'sec'],i=prev?L_.findIndex(q=>q.src===prev):-1,q=k===HX?hipPos(0,'離台時の腰の位置 X',{src:k}):A(x.table,x.item,'',x.unit||(x.table===TT?'s':''));q.table=x.table;if(i>=0&&L_[i].table===x.table)L_.splice(i+1,0,q);else L_.push(q);seen.set(k,q);}prev=k;});});
@@ -365,7 +391,7 @@ const SHORT={'クリーン区間 平均泳速':'クリーン泳速','ストロ�
 const colW=n=>{const w=$('tableWrap').parentElement.clientWidth-parseFloat(getComputedStyle(document.body).paddingLeft)-parseFloat(getComputedStyle(document.body).paddingRight)-2-NAME_W,cap=Math.max(1,Math.floor(w/84));
   return Math.floor(n<=cap?Math.min(n===1?200:130,w/n):Math.max(76,w/(cap+.25)));};
 function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.length<2;$('delMode').disabled=!races.length;
-  if(!ALL.length){DEL=false;wrap.innerHTML=`<div class="empty"><b>まだレースがありません。</b><br>「RA の分析データを取り込む」で、RACE ANALYZER v12 以降で保存した .json を選んでください(複数可)。</div>`;return;}
+  if(!ALL.length){DEL=false;wrap.innerHTML=`<div class="empty"><b>まだレースがありません。</b><br>「RA の分析データを取り込む」で、RACE ANALYZER v12 以降で保存した .json を選んでください(複数可)。<br>以前に自分で分析した値は「手入力で追加」で入れられます。</div>`;return;}
   if(!races.length){wrap.innerHTML='<div class="empty">この条件のレースはありません。</div>';return;}
   const pos=[wrap.scrollLeft,wrap.scrollTop],bk=UI.swimmer+'|'+UI.event,C=races.map(prep),multi=UI.swimmer===ALLSWIM,cmp=races.length>1,nar=NARROW.matches,sh=t=>nar&&SHORT[t]||t;
   const base=races.some(r=>r.id===UI.base[bk])?UI.base[bk]:races[0].id,bi=races.findIndex(r=>r.id===base),span=cmp&&!nar?2:1,n=races.length,bc=i=>cmp&&i===bi?'base':'';
@@ -374,24 +400,98 @@ function renderTable(races){const wrap=$('tableWrap');$('legend').hidden=races.l
     const X=C.map(c=>q.f(c));if(!X.some(Boolean))return'';   // どのレースにも値がない行は出さない
     return`<tr class="${q.key?'key ':''}${cls}"><td class="item">${esc(sh(q.name))} <span class="unit">${esc(sh(q.unit))}</span></td>`+X.map((x,i)=>{const v=!x?'—':x.v==null?esc(x.txt):(x.e?'約':'')+num(x.v,x.d,x.sign||q.loss)
         +(x.old?'<span class="old">旧定義</span>':'')+(q.note&&x.note===q.note?`<span class="old">${q.note}</span>`:'')+(UI.pm&&x.sd!=null?`<span class="pm">±${esc(x.sdt)}</span>`:'');
-      const df=cmp&&i!==bi?diffCell(q,x,X[bi]):'',tip=q.seg&&x?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp&&!nar?'v':''} ${bc(i)}"${tip}>${v}${nar&&cmp&&i!==bi?`<span class="dv">${df}</span>`:''}</td>`+(cmp&&!nar?`<td class="df ${bc(i)}">${df}</td>`:'');}).join('')+'</tr>';};
+      const df=cmp&&i!==bi?diffCell(q,x,X[bi]):'',tip=q.seg&&x&&q.seg(C[i])?` title="${esc(q.seg(C[i]))}"`:'';return`<td class="num ${cmp&&!nar?'v':''} ${bc(i)}"${tip}>${v}${nar&&cmp&&i!==bi?`<span class="dv">${df}</span>`:''}</td>`+(cmp&&!nar?`<td class="df ${bc(i)}">${df}</td>`:'');}).join('')+'</tr>';};
   // 見出しだけで中身のない組は出さない
   const lines=Q=>{let h='',g='';Q.forEach(q=>{if(q.g){g=line(q);return;}const t=line(q);if(t){h+=g+t;g='';}});return h;};
   const big=(t,x='')=>`<tr class="big"><td class="item">${t}</td><td colspan="${n*span}">${x}</td></tr>`;
   const det=k=>{const h=more[k].map(q=>line(q,'det')).join('');return h?`<tr class="dt"><td class="item"><button data-det="${k}" aria-expanded="${!!UI.open[k]}">${UI.open[k]?'▼':'▶'} 詳細</button></td><td colspan="${n*span}"></td></tr>`+(UI.open[k]?h:''):'';};
-  const W=nar?colW(n):0;let h=(nar?`<table class="nar" style="width:${NAME_W+W*n}px"><colgroup><col class="ci">${`<col style="width:${W}px">`.repeat(n)}</colgroup>`:'<table>')+`<thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
-    +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?(nar?'':`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button>`)+`<button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
+  const W=nar?colW(n):0;let h=(nar?`<table class="nar" style="width:${NAME_W+W*n}px"><colgroup><col class="ci">${`<col style="width:${W}px">`.repeat(n)}</colgroup>`:'<table>')+`<thead><tr class="rc"><th class="item">指標</th>`+races.map((r,i)=>{const m=r.meta;return`<th colspan="${span}" class="${bc(i)}"><div class="colhead" title="${r.manual?'手入力':`RA ${esc(r.raVersion)} で保存 / ${esc(r.sourceFileName)}`}"><span class="d">${esc(m.date||'日付なし')}</span><span class="m">${esc(m.meet||'')}${multi?'<br>'+esc(swimOf(r)):''}</span>${isRope(r)?'<span class="old" title="ロープ4点で校正したデータです">ロープ校正</span>':''}${r.manual?'<span class="tag">手入力</span>':''}<span class="t">${m.finalTime!=null?(+m.finalTime).toFixed(2)+' s':''}</span><span class="ops">`
+    +(DEL?`<button data-del="${esc(r.id)}">削除</button>`:cmp?(nar?'':`<button data-mv="-1" data-i="${i}" title="左へ" ${i===0?'disabled':''}>◀</button><button data-mv="1" data-i="${i}" title="右へ" ${i===n-1?'disabled':''}>▶</button>`)+`<button data-base="${esc(r.id)}" class="${i===bi?'on':''}" aria-pressed="${i===bi}">${i===bi?'基準':'基準にする'}</button>`:'')+(r.manual&&!DEL?`<button data-edit="${esc(r.id)}">編集</button>`:'')+'</span></div></th>';}).join('')+'</tr></thead><tbody>';
   h+=big('基本情報')+lines(basic);
   h+=big('区間分析',`<span class="seg"><span class="lbl">表示</span>${[['pass','通過'],['seg','5m区間'],['spd','泳速']].map(([k,t])=>`<button data-view="${k}" class="${UI.view===k?'on':''}" aria-pressed="${UI.view===k}">${t}</button>`).join('')}</span>`)+lines(sec)+det('sec');
   h+=big('スタート分析')+lines(start)+det('start')+'</tbody></table>';
   wrap.innerHTML=h;wrap.scrollLeft=pos[0];wrap.scrollTop=pos[1];
   const on=(a,fn)=>wrap.querySelectorAll(`button[data-${a}]`).forEach(b=>b.onclick=()=>fn(b));
   on('base',b=>{UI.base[bk]=b.dataset.base;saveUI();render();});
+  on('edit',b=>mfOpen(races.find(r=>r.id===b.dataset.edit)));
   on('view',b=>{UI.view=b.dataset.view;saveUI();render();});
   on('det',b=>{UI.open[b.dataset.det]=!UI.open[b.dataset.det];saveUI();render();});
   on('mv',async b=>{const i=+b.dataset.i,j=i+(+b.dataset.mv);const a=races[i],c=races[j];if(!a||!c)return;if(!UI.base[bk]){UI.base[bk]=base;saveUI();}
     const t=a.order;a.order=c.order;c.order=t;if(a.order===c.order){c.order=a.order+(j>i?1:-1);}await putRec(a);await putRec(c);await reload();});
   wrap.querySelectorAll('button[data-del]').forEach(b=>arm(b,'削除','もう一度',async()=>{await delRec(b.dataset.del);await reload();msg('レースを1件削除しました');}));}
+/* ---------- 手入力 ----------
+   入力した文字を rec.manual にそのまま残し、表に使う meta と rows はそこから毎回作る。
+   同期では manual が「あとから変わる項目」なので、編集もほかの端末に届く(sync/app.js) */
+const STROKES={Fr:'自由形',Fly:'バタフライ',Ba:'背泳ぎ',Br:'平泳ぎ',IM:'個人メドレー'};
+/** 「1:02.34」「62.34」「６２．３４」を数値と小数の桁数にする。空なら null、読めなければ undefined */
+function readNum(s){const t=String(s??'').normalize('NFKC').replace(/[−‐–—]/g,'-').trim();if(!t)return null;
+  const m=/^([+-]?)(?:(\d+):(?=\d\d(?:\.|$)))?(\d+(?:\.(\d+))?)$/.exec(t);return m?{v:(m[1]==='-'?-1:1)*((+m[2]||0)*60+ +m[3]),d:(m[4]||'').length}:undefined;}
+const PE=(m,d)=>m.pe?.[d]||(d%m.pool===0?'目視':'推定');
+/** auto: 通過から計算した値だけ(入力欄に薄く出す)。rows: 入力した値を優先して合わせたもの */
+function fromManual(m){const D=+m.distance,L=+m.pool,P={},rows=[],auto={};
+  const has=s=>readNum(s)||null,put=(k,value,unit='')=>{const [table,item]=k.split('\u0001');rows.push({table,item,value,sd:'',unit});};
+  for(let d=5;d<D;d+=5){const x=has(m.pass?.[d]);if(x)P[d]=x;}const F=has(m.time);if(F)P[D]=F;
+  const gap=(a,b)=>P[a]&&P[b]?{v:P[b].v-P[a].v,d:Math.min(P[a].d,P[b].d)}:null,fix=x=>x.v.toFixed(x.d),sg=x=>(x.v<0?'-':'+')+Math.abs(x.v).toFixed(x.d);
+  // 計算の決まりは RA と同じ
+  let ct=0,cd=0;const laps=D/L;
+  if(L===25)for(let k=1;k<=laps;k++){const a=k===1?15:(k-1)*L+10,b=k*L-5,g=gap(a,b);if(!g||g.v<=0)continue;const v=(b-a)/g.v;ct+=g.v;cd+=b-a;auto[TS+`\u0001Lap${k} / クリーン泳速`]=v.toFixed(2);}
+  if(cd&&cd===(laps*L-20-(laps-1)*15))auto[T0+'\u0001クリーン区間 平均泳速']=(cd/ct).toFixed(2);
+  for(let k=1;k<=laps;k++){const v=has(m.v?.[TS+`\u0001Lap${k} / クリーン泳速`])||has(auto[TS+`\u0001Lap${k} / クリーン泳速`]),t=has(m.v?.[TS+`\u0001Lap${k} / テンポ`])||has(m.v?.[T0+'\u0001テンポ(全体)']);if(v&&t)auto[TS+`\u0001Lap${k} / DPS`]=(v.v*t.v).toFixed(2);}
+  for(let w=L;w<D;w+=L){const s=(i,x,sign)=>{if(x)auto[TT+`\u0001${i} / ${w}m`]=sign?sg(x):fix(x);},T=gap(w-5,w+10),g=L===25?gap(w-10,w-5):gap(w-25,w-5),B=g&&{v:g.v*(L===25?3:.75),d:g.d};
+    s('ターンタイム(In5+Out10)',T);s('基準タイム(直前の泳速で15m)',B);if(T&&B)s('ターン損失(+ 遅い / − 速い)',{v:T.v-B.v,d:Math.min(T.d,B.d)},1);s('In5',gap(w-5,w));s('Out10',gap(w,w+10));s('Out15',gap(w,w+15));}
+  for(const d of Object.keys(P).map(Number)){const e=d===D?'公式':PE(m,d),n=d===D?`${d}m(公式)`:d%L===0?`${d}m 壁(${e})`:`${d}m`;put(TP+`\u0001${n} / 時刻`,fix(P[d]),'s');put(TP+`\u0001${n} / 区分`,e);}
+  for(let d=5;d<=D;d+=5){const g=d===5?P[5]:gap(d-5,d);if(!g||g.v<=0)continue;const n=T5+`\u0001${d-5}→${d}m / `,est=[d-5,d].some(x=>x&&x!==D&&PE(m,x)==='推定');
+    put(n+'時間',fix(g),'s');put(n+'泳速',(5/g.v).toFixed(2),'m/s');put(n+'区分',est?'推定':'目視');}
+  const all={...auto};for(const k in m.v||{}){const x=has(m.v[k]);if(x)all[k]=/ターン損失/.test(k)?sg(x):fix(x);}
+  for(const k in all)put(k,k===HX?' / '+all[k]:all[k]);
+  const ev=(L===50?'L':'')+D+m.stroke;
+  return{auto,P,meta:{date:m.date||'',meet:m.meet||'',swimmer:m.swimmer||'',event:ev,pool:L,distance:D,stroke:STROKES[m.stroke]||m.stroke,finalTime:F?F.v:null,rt:has(m.v?.[T0+'\u0001公式RT'])?.v??null},rows};}
+const applyManual=r=>{if(!r.manual)return r;const {meta,rows}=fromManual(r.manual);return{...r,meta,rows};};
+const MF={rec:null,m:null,dirty:false};
+function mfOpen(rec){let m;
+  if(rec)m=structuredClone(rec.manual);
+  else{const e=/^(L?)(25|50|100)(Fr|Fly|Ba|Br|IM)$/.exec(UI.event||'')||['','','50','Fr'];m={date:'',meet:'',swimmer:UI.swimmer===ALLSWIM||UI.swimmer===NOSWIM?'':UI.swimmer||'',pool:e[1]?50:25,distance:+e[2],stroke:e[3],time:'',pass:{},pe:{},v:{}};}
+  MF.rec=rec||null;MF.m=m;MF.dirty=false;$('mfTitle').textContent=rec?'手入力のレースを編集':'レースを手入力で追加';$('mfErr').textContent='';
+  const list=(id,f)=>{$(id).innerHTML=[...new Set(ALL.map(f).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');};list('mfSwims',r=>(r.meta.swimmer||'').trim());list('mfMeets',r=>(r.meta.meet||'').trim());
+  mfDraw();$('mf').hidden=false;$('mfBody').scrollTop=0;$('mfBody').querySelector('input').focus({preventScroll:true});}
+function mfClose(){$('mf').hidden=true;const c=$('mfCancel');delete c.dataset.c;c.textContent='キャンセル';c.classList.remove('armed');MF.rec=MF.m=null;}
+function mfDraw(){const m=MF.m,D=m.distance,L=m.pool,sel=(k,o,v)=>`<select data-f="${k}">${o.map(([a,t])=>`<option value="${a}"${String(a)===String(v)?' selected':''}>${t}</option>`).join('')}</select>`;
+  const num=(attr,v,sign)=>`<input type="text" ${attr} value="${esc(v??'')}" inputmode="${sign||D>=100?'text':'decimal'}" autocomplete="off">`;
+  let h=`<div class="mfg"><label>日付<input type="date" data-f="date" value="${esc(m.date)}"></label><label>大会<input type="text" data-f="meet" list="mfMeets" value="${esc(m.meet)}"></label><label>泳者<input type="text" data-f="swimmer" list="mfSwims" value="${esc(m.swimmer)}"></label>
+    <label>プール${sel('pool',[[25,'短水路(25m)'],[50,'長水路(50m)']],L)}</label><label>距離${sel('distance',(L===25?[25,50,100]:[50,100]).map(x=>[x,x+'m']),D)}</label><label>泳法${sel('stroke',Object.entries(STROKES),m.stroke)}</label><label><span>タイム(公式) <span class="unit">s</span></span>${num('data-f="time"',m.time)}</label></div>`;
+  const sec=(t,body,hint,open)=>`<details${open?' open':''}><summary>${t}</summary>${hint?`<p class="hint">${hint}</p>`:''}${body}</details>`;
+  let p='';for(let d=5;d<D;d+=5){const wall=d%L===0;p+=`<div class="mfp"><label><span>${d}m${wall?' 壁':''} <span class="unit">s</span></span>${num(`data-p="${d}"`,m.pass[d])}</label><select data-pe="${d}" aria-label="${d}m の区分">${(wall?['目視','公式']:['推定','目視']).map(x=>`<option${PE(m,d)===x?' selected':''}>${x}</option>`).join('')}</select></div>`;}
+  h+=sec('通過時刻',`<div class="mfg">${p}</div>`,'スタートからの時刻です。水しぶきなどではっきり見えない値は「推定」、線の通過がはっきり見えた値は「目視」にします。5m区間、泳速、ターンなどは、通過から自動で計算します。',true);
+  // 入力欄は比較表の行の定義から作るので、項目は表と同じになる
+  const view=UI.view;UI.view='pass';const B=buildRows([prep({manual:m,...fromManual(m)})]);UI.view=view;const seen=new Set();
+  const grid=Q=>{let o='',g='';const flush=t=>{if(g)o+=`<div class="mfg">${g}</div>`;g='';if(t)o+=`<p class="mfh">${esc(t)}</p>`;};let head='';
+    Q.forEach(q=>{if(q.g){head=q.g;return;}const k=q.mk||q.src;if(!k||seen.has(k))return;seen.add(k);if(head){flush(head);head='';}g+=`<label><span>${esc(q.name)} <span class="unit">${esc(q.unit)}</span></span>${num(`data-v="${esc(k)}"`,m.v[k],/ターン損失|角度|迎角|姿勢角/.test(k))}</label>`;});flush();return o;};
+  const any=o=>new RegExp(o).test(Object.keys(m.v).filter(k=>m.v[k]).join('\n'));
+  h+=sec('基本情報・ターン',grid(B.basic),'薄い字の数字は、通過から計算した値です。入力すると、そちらを使います。ターン損失 = ターンタイム(壁の5m前→10m後)−(直前の泳速で15mを泳ぐ時間)。違う決め方の値は、入れないほうが比べ間違いを防げます。',true);
+  h+=sec('Lap ごと',grid(B.sec),'',any('^'+TS));h+=sec('スタート分析',grid(B.start),'',any('^スタート\\('));
+  $('mfBody').innerHTML=h;mfAuto();}
+function mfAuto(){const {auto}=fromManual(MF.m);$('mfBody').querySelectorAll('[data-v]').forEach(i=>{i.placeholder=auto[i.dataset.v]||'';});}
+$('mfBody').addEventListener('input',e=>{const t=e.target,d=t.dataset,m=MF.m;MF.dirty=true;t.removeAttribute('aria-invalid');
+  if(d.p)m.pass[d.p]=t.value;else if(d.pe)m.pe[d.pe]=t.value;else if(d.v)m.v[d.v]=t.value;
+  else if(d.f==='pool'||d.f==='distance'){m[d.f]=+t.value;if(m.pool===50&&m.distance===25)m.distance=50;const o=[...$('mfBody').querySelectorAll('details')].map(x=>x.open);mfDraw();$('mfBody').querySelectorAll('details').forEach((x,i)=>{x.open=o[i];});$('mfBody').querySelector(`[data-f="${d.f}"]`).focus();return;}
+  else if(d.f)m[d.f]=t.value;mfAuto();});
+$('mfBody').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.tagName!=='INPUT')return;e.preventDefault();const a=[...$('mfBody').querySelectorAll('input')].filter(x=>x.offsetParent);a[a.indexOf(e.target)+1]?.focus();});
+$('mfSave').onclick=async()=>{const box=$('mfBody'),bad=(el,t)=>{const dt=el.closest('details');if(dt)dt.open=true;el.setAttribute('aria-invalid','true');$('mfErr').textContent=t;el.focus();};
+  let n=0;for(const i of box.querySelectorAll('[data-p],[data-v],[data-f="time"]')){i.removeAttribute('aria-invalid');const x=readNum(i.value);if(x===undefined)return bad(i,`「${i.value}」は数値として読めません。例: 7.84、100m なら 1:02.34`);if(x)n++;if(x&&(i.dataset.p||i.dataset.f)&&x.v<=0)return bad(i,'時刻は 0 より大きい値にしてください');}
+  if(!n)return bad(box.querySelector('[data-f="time"]'),'数値を1つ以上入れてください');
+  let prev=null;for(const i of [...box.querySelectorAll('[data-p]'),box.querySelector('[data-f="time"]')]){const x=readNum(i.value);if(!x)continue;if(prev!=null&&x.v<=prev)return bad(i,'手前の地点より早い時刻になっています');prev=x.v;}
+  // いまの種目にない地点や、空の欄は残さない
+  const m=MF.m,keep=new Set([...box.querySelectorAll('[data-v]')].map(i=>i.dataset.v)),clean=(o,f)=>Object.fromEntries(Object.entries(o).filter(([k,v])=>String(v).trim()&&f(k)));
+  m.v=clean(m.v,k=>keep.has(k));m.pass=clean(m.pass,k=>+k<m.distance);m.pe=clean(m.pe,k=>m.pass[k]);m.swimmer=m.swimmer.trim();m.meet=m.meet.trim();
+  const id=MF.rec?.id||'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),old=ALL.find(r=>r.id===id);
+  const rec=applyManual({...(old||{id,key:'manual|'+id,importedAt:new Date().toISOString(),raVersion:'',calib:'',saved:'',order:ALL.reduce((a,r)=>Math.max(a,r.order??0),0)+1}),sourceFileName:'手入力_'+(m.date||'日付なし'),manual:m});
+  $('mfSave').disabled=true;
+  try{await putRec(rec);}catch(e){$('mfErr').textContent='保存できませんでした: '+(e&&e.message||e);return;}finally{$('mfSave').disabled=false;}
+  if(UI.swimmer!==ALLSWIM)UI.swimmer=swimOf(rec);UI.event=rec.meta.event;saveUI();mfClose();await reload();msg(old?'手入力のレースを直しました':'手入力のレースを追加しました');};
+$('mfCancel').onclick=()=>{const c=$('mfCancel');if(!MF.dirty||c.dataset.c){mfClose();return;}c.dataset.c=1;c.textContent='変更を破棄して閉じる';c.classList.add('armed');};
+$('manualBtn').onclick=()=>mfOpen();
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mf').hidden)$('mfCancel').click();});
+
 let rzW=innerWidth,rzN=NARROW.matches;addEventListener('resize',()=>{if(innerWidth===rzW&&NARROW.matches===rzN)return;rzW=innerWidth;if(NARROW.matches||rzN){rzN=NARROW.matches;if(db)render();}});
 $('showPm').checked=UI.pm;$('showPm').onchange=e=>{UI.pm=e.target.checked;saveUI();render();};
 function setDel(on){DEL=on;$('delMode').className=on?'on':'';$('delMode').setAttribute('aria-pressed',on);$('delMode').textContent=on?'削除を終える':'レースを削除';render();if(on)msg('消すレースの列の「削除」を2回押してください');}
@@ -434,7 +534,7 @@ $('ovDone').onclick=async()=>{readList();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)$('ovCancel').click();});
 
 async function reload(){const all=await getAll();const st=all.find(r=>r.id==='__settings__');if(st)SET={swimOrder:[],evOrder:[],...st};
-  ALL=all.filter(r=>r.id!=='__settings__');
+  ALL=all.filter(r=>r.id!=='__settings__').map(applyManual);
   if(ALL.some(r=>r.order==null)){let mo=ALL.reduce((m,r)=>Math.max(m,r.order??0),0);for(const r of [...ALL].filter(r=>r.order==null).sort(raceDefault)){r.order=++mo;await putRec(r);}}
   ALL.sort((a,b)=>(b.importedAt||'').localeCompare(a.importedAt||''));render();}
 const opened=openDB().then(d=>{db=d;return reload();});
